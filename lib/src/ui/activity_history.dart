@@ -56,7 +56,7 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
       page = page.clamp(1, pages);
       final shown = rows.skip((page - 1) * per).take(per).toList();
       return Scaffold(
-        appBar: AppBar(title: const Text('ACTIVITY HISTORY'), actions: [
+        appBar: AppBar(title: const Text('Activity history'), actions: [
           IconButton(
             tooltip: d.canUndo ? 'Undo: ${d.undoLabel}' : 'Nothing to undo',
             icon: const Icon(Icons.undo),
@@ -122,7 +122,7 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
               padding: const EdgeInsets.only(top: 10),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 IconButton(onPressed: page > 1 ? () => setState(() => page--) : null, icon: const Icon(Icons.chevron_left)),
-                Text('PAGE $page / $pages', style: VText.m(11, color: VColors.text)),
+                Text('Page $page / $pages', style: VText.m(11, color: VColors.text)),
                 IconButton(onPressed: page < pages ? () => setState(() => page++) : null, icon: const Icon(Icons.chevron_right)),
               ]),
             ),
@@ -133,11 +133,11 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(foregroundColor: VColors.red),
                 onPressed: () async {
-                  final ok = await confirm(context, title: 'CLEAR HISTORY?', message: 'This removes the activity list on every device. Your collection stays as it is.', ok: 'CLEAR');
+                  final ok = await confirm(context, title: 'Clear history?', message: 'This removes the activity list on every device. Your collection stays as it is.', ok: 'Clear');
                   if (ok) d.clearHistory();
                 },
                 icon: const Icon(Icons.delete_outline),
-                label: const Text('CLEAR HISTORY'),
+                label: const Text('Clear history'),
               ),
             ),
         ]),

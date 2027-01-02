@@ -27,7 +27,6 @@ import 'package:flutter/services.dart' show HapticFeedback, LogicalKeyboardKey;
 import 'minigames_guess.dart';
 import 'unique_colors.dart';
 import 'multiplayer_screen.dart' show MultiplayerScreen;
-import 'notices_screen.dart' show NoticeBell;
 import '../data/card_book.dart';
 import '../data/tcg_book.dart' show cardItem;
 import 'admin_screen.dart' show EventBanner, redeemCode;
@@ -101,7 +100,7 @@ Widget _abilityPic(String url, {double part = 1}) => inScene(
         ),
         child: webImage(url, fit: BoxFit.contain, filterQuality: FilterQuality.high),
       ),
-      most: 210,
+      most: 270,
       part: part,
     );
 
@@ -351,13 +350,21 @@ class MinigamesScreen extends StatelessWidget {
               ),
             ]),
           ),
-          SizedBox(
+          // 43.0: a big window shows them all at once.
+          if (wide)
+            LayoutBuilder(builder: (context, box) {
+              final n = (box.maxWidth / 236).floor().clamp(3, 6), tw = (box.maxWidth - 12 * (n - 1)) / n - 0.01;
+              return Wrap(spacing: 12, runSpacing: 12, children: [
+                for (final (i, g) in games.indexed) SizedBox(width: tw, height: 214, child: _GameTile(def: g, stats: st.game(g.id), index: i)),
+              ]);
+            })
+          else SizedBox(
             height: 214,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: games.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (c, i) => SizedBox(width: wide ? 250 : 210, child: _GameTile(def: games[i], stats: st.game(games[i].id), index: i)),
+              itemBuilder: (c, i) => SizedBox(width: 210, child: _GameTile(def: games[i], stats: st.game(games[i].id), index: i)),
             ),
           ),
         ]);
@@ -534,7 +541,7 @@ class MinigamesScreen extends StatelessWidget {
         const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 12),
       ]);
       if (embedded) return body;
-      return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
+      return Scaffold(appBar: AppBar(title: const Text('Minigames')), body: body);
     });
   }
 
@@ -686,7 +693,7 @@ class _ExtraTile extends StatelessWidget {
 
 /// Asks before leaving a run that isn't finished.
 Future<bool> confirmLeaveRun(BuildContext context) =>
-    confirm(context, title: 'LEAVE THIS RUN?', message: 'You\'ll lose this run and its score.', ok: 'LEAVE', danger: true);
+    confirm(context, title: 'Leave this run?', message: 'You\'ll lose this run and its score.', ok: 'Leave', danger: true);
 
 /// The top of Minigames: your collector profile, and the bell.
 class HubTop extends StatelessWidget {
@@ -730,8 +737,6 @@ class HubTop extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          const NoticeBell(size: 60),
         ]);
       });
 }
@@ -1187,7 +1192,7 @@ class _CalloutRushState extends State<CalloutRush> {
   Widget _radar() {
     final c = closeness;
     final color = Color.lerp(const VColor(0xFF4FB8E8), VColors.red, c)!;
-    final label = hover == null ? 'Move over the map' : c > 0.9 ? 'On it' : c > 0.75 ? 'Hot' : c > 0.5 ? 'Warm' : c > 0.25 ? 'Cool' : 'Cold';
+    final label = hover == null ? (MediaQuery.sizeOf(context).width < 700 ? 'Drag over the map' : 'Move over the map') : c > 0.9 ? 'On it' : c > 0.75 ? 'Hot' : c > 0.5 ? 'Warm' : c > 0.25 ? 'Cool' : 'Cold';
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       Icon(Icons.radar, color: color, size: 26),
       const SizedBox(width: 8),
@@ -1647,7 +1652,7 @@ class _PriceLadderState extends State<PriceLadder> {
         // Once it's over they stand in the right order.
         final l = done ? sorted : set, wide = box.maxWidth > box.maxHeight * 1.6;
         Widget line(List<Item> x) => Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, it) in x.indexed) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: card(it))]]));
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: wide ? [line(l)] : [line(l.take(2).toList()), const SizedBox(height: 12), line(l.skip(2).toList())]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: wide ? [line(l)] : box.maxWidth < 560 ? [for (final (i, x) in l.indexed) ...[if (i > 0) const SizedBox(height: 9), line([x])]] : [line(l.take(2).toList()), const SizedBox(height: 12), line(l.skip(2).toList())]);
       }),
       below: done
           ? GameButton(round >= rounds ? 'See my result' : 'Next ladder', color: tint, onTap: next)

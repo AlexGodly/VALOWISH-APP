@@ -113,9 +113,9 @@ class _CompareProfilesState extends State<CompareProfiles> {
         builder: (context, s) => ListenableBuilder(
           listenable: TcgBook.instance,
           builder: (context, _) => Scaffold(
-            appBar: AppBar(title: Text('YOU AND ${_name.toUpperCase()}')),
+            appBar: AppBar(title: Text('You and ${_name.toUpperCase()}')),
             body: me == null
-                ? Center(child: failed ? Column(mainAxisSize: MainAxisSize.min, children: [const Text('Your profile didn\'t load.'), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('TRY AGAIN'))]) : const CircularProgressIndicator())
+                ? Center(child: failed ? Column(mainAxisSize: MainAxisSize.min, children: [const Text('Your profile didn\'t load.'), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('TRY again'))]) : const CircularProgressIndicator())
                 : _page(s, ProfileSum(me!), ProfileSum(widget.them)),
           ),
         ),
@@ -198,7 +198,7 @@ class _CompareProfilesState extends State<CompareProfiles> {
               color: VColors.violet,
               sub: '${cards.length} card${cards.length == 1 ? '' : 's'} $words',
               trailing: marketReady(s) && u.isNotEmpty && widget.them['cards'] is Map && b.cards.isNotEmpty
-                  ? OutlinedButton.icon(onPressed: () => openTradeOffer(context, u, b.cards, pfp: '${widget.them['pfp'] ?? ''}'), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('TRADE'))
+                  ? OutlinedButton.icon(onPressed: () => openTradeOffer(context, u, b.cards, pfp: '${widget.them['pfp'] ?? ''}'), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('Trade'))
                   : null),
           if (items.isEmpty)
             ProfileEmpty(Icons.style_outlined, 'No cards here', a.cards.isEmpty || b.cards.isEmpty ? 'One of you has no cards on your profile.' : 'Not one card $words.')
@@ -231,7 +231,7 @@ class _CompareProfilesState extends State<CompareProfiles> {
       ),
       child: Row(children: [
         who(valowishName(s), s.cloud.username, '${me!['pfp'] ?? ''}', VColors.red, true),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('VS', style: VText.d(narrow ? 28 : 40, weight: FontWeight.w900, color: Colors.white38))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('Vs', style: VText.d(narrow ? 28 : 40, weight: FontWeight.w900, color: Colors.white38))),
         who(_name, '${widget.them['username'] ?? ''}', '${widget.them['pfp'] ?? ''}', kThem, false),
       ]),
     );

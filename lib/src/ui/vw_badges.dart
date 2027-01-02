@@ -196,7 +196,7 @@ class _OwnerBadgeState extends State<OwnerBadge> with SingleTickerProviderStateM
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.workspace_premium, size: widget.compact ? 13 : 16, color: const Color(0xFF3A2600)),
           const SizedBox(width: 4),
-          Text('OWNER', style: VText.d(widget.compact ? 11 : 13, weight: FontWeight.w900, color: const Color(0xFF2B1C00))),
+          Text('Owner', style: VText.d(widget.compact ? 11 : 13, weight: FontWeight.w900, color: const Color(0xFF2B1C00))),
         ]),
       ),
     );

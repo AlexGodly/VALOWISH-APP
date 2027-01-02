@@ -128,7 +128,7 @@ class MiniHero extends StatelessWidget {
     final ring = _LevelRing(level: lvl, progress: st.levelProgress, color: c, size: wide ? 150 : 118);
 
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('MINIGAMES', style: VText.m(10, color: c)),
+      Text('Minigames', style: VText.m(10, color: c)),
       Text(levelTitle(lvl).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(wide ? 34 : 26, weight: FontWeight.w900)),
       const SizedBox(height: 8),
       // The XP bar, filling once when the page opens.
@@ -161,7 +161,7 @@ class MiniHero extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.local_fire_department, size: 17, color: VColors.red),
             const SizedBox(width: 4),
-            Text('${st.streak} DAY STREAK', style: VText.b(12, weight: FontWeight.w900)),
+            Text('${st.streak} day streak', style: VText.b(12, weight: FontWeight.w900)),
           ]),
         ),
         _Pill(
@@ -169,7 +169,7 @@ class MiniHero extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.card_giftcard, size: 16, color: c),
             const SizedBox(width: 5),
-            Text('LEVEL ${lvl + 1} PAYS ', style: VText.b(11, weight: FontWeight.w800, color: VColors.muted)),
+            Text('Level ${lvl + 1} pays ', style: VText.b(11, weight: FontWeight.w800, color: VColors.muted)),
             CoinAmount(MiniStats.levelReward(lvl + 1), size: 13),
           ]),
         ),
@@ -281,7 +281,7 @@ class _LevelRing extends StatelessWidget {
             painter: _RingPainter(v, color),
             child: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('LEVEL', style: VText.m(size * 0.07, color: color)),
+                Text('Level', style: VText.m(size * 0.07, color: color)),
                 Text('$level', style: VText.d(size * (level >= 100 ? 0.27 : 0.33), weight: FontWeight.w900, color: VColors.white)),
                 Text('${(v * 100).round()}%', style: VText.b(size * 0.08, weight: FontWeight.w800, color: VColors.muted)),
               ]),
@@ -398,9 +398,9 @@ class WalletCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                Text('WISHCOIN BALANCE', style: VText.m(10, color: VColors.gold)),
+                Text('WishCoin balance', style: VText.m(10, color: VColors.gold)),
                 const Spacer(),
-                Text('HISTORY', style: VText.m(9, color: const VColor(0xFFD9C79A))),
+                Text('History', style: VText.m(9, color: const VColor(0xFFD9C79A))),
                 const Icon(Icons.chevron_right, size: 16, color: VColor(0xFFD9C79A)),
               ]),
               const SizedBox(height: 8),
@@ -516,13 +516,13 @@ class DailyFiveTile extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Text(done ? 'DONE TODAY' : 'TODAY · ${MiniStats.today()}', style: VText.m(9, color: c)),
+                    Text(done ? 'Done today' : 'Today · ${MiniStats.today()}', style: VText.m(9, color: c)),
                     const SizedBox(width: 8),
                     Icon(Icons.schedule, size: 11, color: VColors.muted),
                     const SizedBox(width: 3),
                     ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.muted),
                   ]),
-                  Text('DAILY FIVE', style: VText.d(24, weight: FontWeight.w900)),
+                  Text('Daily five', style: VText.d(24, weight: FontWeight.w900)),
                   Text(done ? 'You got $score of 5. Tap to see your answers.' : 'Five questions, the same for everyone today.', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
                 ]),
               ),
@@ -538,7 +538,7 @@ class DailyFiveTile extends StatelessWidget {
                       decoration: ShapeDecoration(color: c, shape: cutShape(cut: 8)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.play_arrow_rounded, color: VColors.white, size: 20),
-                        Text('PLAY', style: VText.d(16, weight: FontWeight.w900, color: VColors.white)),
+                        Text('Play', style: VText.d(16, weight: FontWeight.w900, color: VColors.white)),
                       ]),
                     ),
             ]),
@@ -586,8 +586,8 @@ class RedeemBanner extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('GOT A GIFT CODE?', style: VText.m(9, color: VColors.gold)),
-                    Text('REDEEM A CODE', style: VText.d(21, weight: FontWeight.w900, color: VColors.white)),
+                    Text('Got a gift code?', style: VText.m(9, color: VColors.gold)),
+                    Text('Redeem a code', style: VText.d(21, weight: FontWeight.w900, color: VColors.white)),
                     Text('WishCoins, XP, tokens, cards, pictures or badges', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: const VColor(0xFFD9C79A))),
                   ]),
                 ),
@@ -598,7 +598,7 @@ class RedeemBanner extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.redeem, size: 17, color: VColors.black),
                     const SizedBox(width: 5),
-                    Text('REDEEM', style: VText.d(14, weight: FontWeight.w900, color: VColors.black)),
+                    Text('Redeem', style: VText.d(14, weight: FontWeight.w900, color: VColors.black)),
                   ]),
                 ),
               ]),
@@ -625,8 +625,8 @@ class WeekHeader extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('WEEK ${week.split('-W').last} · NEW EVERY MONDAY', style: VText.m(9, color: VColors.gold)),
-              Text('PLAY THIS WEEK', style: VText.d(26, weight: FontWeight.w900)),
+              Text('Week ${week.split('-W').last} · new every Monday', style: VText.m(9, color: VColors.gold)),
+              Text('Play this week', style: VText.d(26, weight: FontWeight.w900)),
             ]),
           ),
           Container(

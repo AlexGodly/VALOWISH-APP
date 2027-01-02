@@ -56,7 +56,7 @@ Future<void> importAnyFile(BuildContext context) async {
   final s = AppScope.of(context);
   switch (f.kind) {
     case 'settings':
-      if (!await confirm(context, title: 'IMPORT ${f.title}?', message: 'This file has ${f.count} settings of ${softCase(f.title)}. They replace the ones on this device, and nothing else changes.', ok: 'IMPORT') || !context.mounted) return;
+      if (!await confirm(context, title: 'Import ${f.title}?', message: 'This file has ${f.count} settings of ${softCase(f.title)}. They replace the ones on this device, and nothing else changes.', ok: 'Import') || !context.mounted) return;
       final n = await applySection(f);
       ChatWatch.instance.settingsChanged();
       if (context.mounted) toast(context, '${softCase(f.title)}: $n settings are on');
@@ -64,12 +64,12 @@ Future<void> importAnyFile(BuildContext context) async {
       final have = [for (final x in asList(s.data.root['tabPresets'])) if (x is Map) asMap(x)];
       final add = presetsFrom(f, have, room: 40 - have.length);
       if (add.isEmpty) return toast(context, 'You have 40 presets. Delete one first.');
-      if (!await confirm(context, title: 'ADD ${add.length} TAB PRESET${add.length == 1 ? '' : 'S'}?', message: '${[for (final x in add) x['name']].join(', ')}. ${add.length == 1 ? 'It goes' : 'They go'} next to your own presets, and your tabs stay as they are.', ok: 'ADD') || !context.mounted) return;
+      if (!await confirm(context, title: 'Add ${add.length} tab preset${add.length == 1 ? '' : 's'}?', message: '${[for (final x in add) x['name']].join(', ')}. ${add.length == 1 ? 'It goes' : 'They go'} next to your own presets, and your tabs stay as they are.', ok: 'Add') || !context.mounted) return;
       s.data.root['tabPresets'] = [...add, ...have];
       s.data.save();
       toast(context, add.length == 1 ? '${add.first['name']} is in your presets' : '${add.length} presets added');
     case 'backup':
-      if (!await confirm(context, title: 'RESTORE THIS BACKUP?', ok: 'RESTORE', danger: true, message: 'This file is a whole backup. Everything in VALOWISH, all profiles, is replaced by it. Make a backup in Settings first if you want to go back.') || !context.mounted) return;
+      if (!await confirm(context, title: 'Restore this backup?', ok: 'Restore', danger: true, message: 'This file is a whole backup. Everything in VALOWISH, all profiles, is replaced by it. Make a backup in Settings first if you want to go back.') || !context.mounted) return;
       s.data.replace(Map<String, dynamic>.from(f.body['data'] as Map));
       s.data.save();
       toast(context, 'Backup restored');
@@ -88,7 +88,7 @@ class SectionExport extends StatelessWidget {
           child: Row(children: [
             Expanded(child: Text('Use these settings on another device, or give them to a friend.', style: VText.b(12.5, color: VColors.muted))),
             const SizedBox(width: 10),
-            TextButton.icon(onPressed: () => exportSection(context, id, title), icon: const Icon(Icons.file_upload_outlined, size: 18), label: const Text('EXPORT')),
+            TextButton.icon(onPressed: () => exportSection(context, id, title), icon: const Icon(Icons.file_upload_outlined, size: 18), label: const Text('Export')),
           ]),
         );
 }

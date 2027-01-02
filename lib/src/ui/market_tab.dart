@@ -414,7 +414,7 @@ class _MarketTabState extends State<MarketTab> {
               padding: const EdgeInsets.fromLTRB(18, 16, 12, 14),
               decoration: BoxDecoration(gradient: LinearGradient(colors: [kMarketBlue.withValues(alpha: 0.28), VColors.bg]), border: const Border(bottom: BorderSide(color: VColors.line))),
               child: Row(children: [
-                Expanded(child: Text('FILTERS', style: VText.d(27, weight: FontWeight.w900))),
+                Expanded(child: Text('Filters', style: VText.d(27, weight: FontWeight.w900))),
                 if (f.active > 0)
                   TextButton(
                     onPressed: () => up(() {
@@ -423,10 +423,10 @@ class _MarketTabState extends State<MarketTab> {
                       hi.clear();
                       who.clear();
                     }),
-                    child: const Text('CLEAR'),
+                    child: const Text('Clear'),
                   ),
                 const SizedBox(width: 6),
-                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('SHOW CARDS')),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Show cards')),
               ]),
             ),
             Expanded(
@@ -525,7 +525,7 @@ class _MarketTabState extends State<MarketTab> {
       if (found == null)
         const Padding(padding: EdgeInsets.all(34), child: Center(child: CircularProgressIndicator()))
       else if (failed && l.isEmpty)
-        Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'The market didn\'t answer', 'Check your connection and try again.'), OutlinedButton(onPressed: _search, child: const Text('TRY AGAIN'))])
+        Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'The market didn\'t answer', 'Check your connection and try again.'), OutlinedButton(onPressed: _search, child: const Text('TRY again'))])
       else if (l.isEmpty)
         Column(children: [
           ProfileEmpty(Icons.search_off, none ? 'Nobody else sells right now' : 'Nobody sells that right now', none ? 'Put some of your own cards up under Your listings.' : 'Try another word, or take off a filter.'),
@@ -535,7 +535,7 @@ class _MarketTabState extends State<MarketTab> {
                 setState(f.clear);
                 _search();
               },
-              child: const Text('CLEAR THE FILTERS'),
+              child: const Text('Clear the filters'),
             ),
         ])
       else
@@ -543,7 +543,7 @@ class _MarketTabState extends State<MarketTab> {
       if (l.isNotEmpty && more)
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: Center(child: loading ? const CircularProgressIndicator() : OutlinedButton.icon(onPressed: () => _search(next: true), icon: const Icon(Icons.expand_more), label: const Text('SHOW MORE'))),
+          child: Center(child: loading ? const CircularProgressIndicator() : OutlinedButton.icon(onPressed: () => _search(next: true), icon: const Icon(Icons.expand_more), label: const Text('Show more'))),
         ),
     ];
   }
@@ -583,7 +583,7 @@ class _MarketTabState extends State<MarketTab> {
             _sizeMenu(),
           ])),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed)),
+        FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('Sell cards'), onPressed: () => openMultiSell(context, _changed)),
       ]),
       const SizedBox(height: 14),
       if (mine == null)
@@ -595,7 +595,7 @@ class _MarketTabState extends State<MarketTab> {
         if (l.length > _mineShown)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _mineShown += 60), icon: const Icon(Icons.expand_more), label: Text('SHOW MORE (${fmt(l.length - _mineShown)} LEFT)'))),
+            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _mineShown += 60), icon: const Icon(Icons.expand_more), label: Text('Show more (${fmt(l.length - _mineShown)} left)'))),
           ),
       ],
     ];
@@ -615,7 +615,7 @@ class _MarketTabState extends State<MarketTab> {
               if (widget.search == null)
                 PremiumHero(
                   icon: Icons.storefront,
-                  title: 'PLAYER MARKET',
+                  title: 'Player market',
                   subtitle: 'Players sell any card at their own price. When yours sells, the WishCoins come to you.',
                   color: kMarketBlue,
                   stats: [

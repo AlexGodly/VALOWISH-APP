@@ -98,7 +98,7 @@ class _PicturePickerState extends State<PicturePicker> {
     if (!mounted) return;
     toast(context, 'Picture changed to $name.');
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => PictureAdjust(pfp: id, title: 'CROP & MOVE', onSave: (v) => setMyPicture(s, v)),
+      builder: (_) => PictureAdjust(pfp: id, title: 'Crop & move', onSave: (v) => setMyPicture(s, v)),
     ));
   }
 
@@ -123,7 +123,7 @@ class _PicturePickerState extends State<PicturePicker> {
         toast(context, 'This picture costs ${wishCoins(price)}. You have ${wishCoins(book.coins)}: play Minigames to earn more.');
         return;
       }
-      final ok = await confirm(context, title: 'UNLOCK THIS PICTURE?', message: '$name as your VALOWISH picture for ${wishCoins(price)}. It stays unlocked, so you can switch back to it for free. (It doesn\'t add the card to your collection.) Your Riot accounts\' cards are always free.', ok: 'UNLOCK');
+      final ok = await confirm(context, title: 'Unlock this picture?', message: '$name as your VALOWISH picture for ${wishCoins(price)}. It stays unlocked, so you can switch back to it for free. (It doesn\'t add the card to your collection.) Your Riot accounts\' cards are always free.', ok: 'Unlock');
       if (!ok || !mounted) return;
       if (!book.unlockPicture(id, price, name)) return;
     }
@@ -138,7 +138,7 @@ class _PicturePickerState extends State<PicturePicker> {
         toast(context, 'This picture costs ${wishCoins(kCollectedPicture)}. You have ${wishCoins(book.coins)}.');
         return;
       }
-      final ok = await confirm(context, title: 'UNLOCK THIS PICTURE?', message: '${it.name} as your VALOWISH picture for ${wishCoins(kCollectedPicture)}. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
+      final ok = await confirm(context, title: 'Unlock this picture?', message: '${it.name} as your VALOWISH picture for ${wishCoins(kCollectedPicture)}. It stays unlocked, so you can switch back to it for free.', ok: 'Unlock');
       if (!ok || !mounted) return;
       if (!book.unlockPicture(it.id, kCollectedPicture, it.name)) return;
     }
@@ -258,12 +258,12 @@ class _PicturePickerState extends State<PicturePicker> {
       final w = MediaQuery.sizeOf(context).width;
       final cols = (w.clamp(0, 1100) / 96).floor().clamp(3, 11);
       return Scaffold(
-        appBar: AppBar(title: Text('YOUR PICTURE', style: VText.d(22, weight: FontWeight.w900)), actions: [
+        appBar: AppBar(title: Text('Your picture', style: VText.d(22, weight: FontWeight.w900)), actions: [
           if (_current.isNotEmpty)
             TextButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: _current, onSave: (v) => setMyPicture(s, v)))),
               icon: const Icon(Icons.crop, size: 18),
-              label: const Text('CROP & MOVE'),
+              label: const Text('Crop & move'),
             ),
         ]),
         body: Center(
@@ -303,10 +303,10 @@ class _PicturePickerState extends State<PicturePicker> {
                       Navigator.pop(context);
                     },
                     icon: const Icon(Icons.autorenew, size: 18),
-                    label: const Text('USE MY RIOT CARD (AUTOMATIC)'),
+                    label: const Text('Use my Riot card (automatic)'),
                   ),
                   const SizedBox(height: 14),
-                  Text('YOUR ACCOUNTS\' CARDS', style: VText.d(18, weight: FontWeight.w900)),
+                  Text('Your accounts\' cards', style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 6),
                   if (mine.isEmpty) const Muted('Add a Riot account to use the card you have on in the game.', size: 12),
                 ]),
@@ -320,7 +320,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
                 sliver: SliverList.list(children: [
-                  Text('YOUR COLLECTED CARDS, ${collected.length}', style: VText.d(18, weight: FontWeight.w900)),
+                  Text('Your collected cards, ${collected.length}', style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 4),
                   Muted('Skins, buddies, sprays, flex and cards from every card game you collected in Minigames: ${fmt(kCollectedPicture)} WishCoins each, once.', size: 12),
                   if (collected.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Collect cards in Minigames to use them here.', size: 12)),
@@ -338,7 +338,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
                 sliver: SliverList.list(children: [
-                  Text('EVERY CARD IN THE GAME, ${all.length}', style: VText.d(18, weight: FontWeight.w900)),
+                  Text('Every card in the game, ${all.length}', style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 6),
                   Row(children: [
                     const Expanded(child: Muted('Use the search at the top.', size: 11)),
@@ -442,11 +442,11 @@ class _PictureAdjustState extends State<PictureAdjust> {
           x = 0;
           y = 0;
           z = 1;
-        }), child: const Text('RESET')),
+        }), child: const Text('Reset')),
         TextButton(onPressed: () {
           widget.onSave(cur);
           Navigator.pop(context);
-        }, child: const Text('SAVE')),
+        }, child: const Text('Save')),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         const Muted('Drag the picture to move it, pinch or use the slider to zoom. Everyone sees the same crop.', size: 13),

@@ -98,7 +98,7 @@ Future<void> showBadges(BuildContext context, {required String name, required Li
                 onEdit();
               },
               icon: const Icon(Icons.tune, size: 18),
-              label: Text(hidden > 0 ? 'CHOOSE WHAT SHOWS ($hidden HIDDEN)' : 'CHOOSE WHAT SHOWS'),
+              label: Text(hidden > 0 ? 'Choose what shows ($hidden hidden)' : 'Choose what shows'),
             ),
           ],
         ]),
@@ -164,12 +164,12 @@ class _BadgeChoiceState extends State<BadgeChoice> {
               else if (all == null && MyBadges.instance.failed)
                 Row(children: [
                   const Expanded(child: Muted('Your badges didn\'t load.', size: 13.5)),
-                  TextButton(onPressed: () => MyBadges.instance.load(s.cloud.username, force: true), child: const Text('TRY AGAIN')),
+                  TextButton(onPressed: () => MyBadges.instance.load(s.cloud.username, force: true), child: const Text('TRY again')),
                 ])
               else if (all == null)
                 const Padding(padding: EdgeInsets.all(14), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))))
               else if (all.isEmpty)
-                const Muted('No badges yet. Badges come from VALOWISH events and gift codes.', size: 13.5)
+                const EmptyPlate('No badges yet. Badges come from VALOWISH events and gift codes.')
               else
                 _list(s.data, orderedBadges(s.data, all), hiddenBadges(s.data)),
             ]);

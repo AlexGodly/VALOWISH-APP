@@ -134,7 +134,7 @@ class MilestoneBadge extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: mini ? 6 : 8, vertical: mini ? 1 : 3),
       decoration: BoxDecoration(color: c.withValues(alpha: 0.16), border: Border.all(color: c), borderRadius: BorderRadius.circular(3)),
-      child: Text(reached == 100 ? (mini ? '★' : '★ COMPLETE') : (mini ? '$reached%' : '$reached% MILESTONE'), style: VText.m(mini ? 9 : 10, color: c)),
+      child: Text(reached == 100 ? (mini ? '★' : '★ Complete') : (mini ? '$reached%' : '$reached% milestone'), style: VText.m(mini ? 9 : 10, color: c)),
     );
   }
 }
@@ -224,7 +224,7 @@ class _MissingSkinsScreenState extends State<MissingSkinsScreen> {
           .toList();
       final shown = applyBrowser(items, prefs, d, weaponOrder: s.catalog.weapons);
       return Scaffold(
-        appBar: AppBar(title: Text('MISSING · ${widget.title}'), actions: [
+        appBar: AppBar(title: Text('Missing · ${widget.title}'), actions: [
           IconButton(
             tooltip: 'Sort & filter',
             icon: const Icon(Icons.tune),
@@ -284,8 +284,8 @@ class _CompletionSectionState extends State<CompletionSection> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Eyebrow('// COLLECTION COMPLETION'),
-            Text('HOW MUCH OF VALORANT YOU OWN', style: VText.d(20, weight: FontWeight.w900)),
+            const Eyebrow('// Collection completion'),
+            Text('How much of VALORANT you own', style: VText.d(20, weight: FontWeight.w900)),
             const SizedBox(height: 4),
             const Muted('Owned items in your Locker compared with everything in the current catalog. Totals update by themselves when Riot adds new cosmetics.', size: 12),
             SwitchListTile(
@@ -308,8 +308,8 @@ class _CompletionSectionState extends State<CompletionSection> {
         const SizedBox(height: 12),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Eyebrow('// WEAPON SKINS'),
-            Text('COMPLETION BY WEAPON TYPE', style: VText.d(20, weight: FontWeight.w900)),
+            const Eyebrow('// Weapon skins'),
+            Text('Completion by weapon type', style: VText.d(20, weight: FontWeight.w900)),
             const SizedBox(height: 4),
             const Muted('Open a type to see every weapon. Tap a weapon to browse the skins you\'re missing.', size: 12),
             const SizedBox(height: 8),
@@ -326,7 +326,7 @@ class _CompletionSectionState extends State<CompletionSection> {
               const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Standard skins have no edition, so they are not counted while an edition filter is on.', size: 11)),
             const SizedBox(height: 6),
             if (total == 0)
-              const Padding(padding: EdgeInsets.all(16), child: Center(child: Muted('Loading weapon skins…')))
+              const Padding(padding: EdgeInsets.all(16), child: WaitPlate('Loading weapon skins…'))
             else ...[
               CompletionBar(
                 label: p.editions.isEmpty ? 'ALL WEAPON SKINS' : 'ALL WEAPON SKINS · ${p.editions.map((e) => e == 'Unknown Edition' ? 'UNCLASSIFIED' : e.replaceAll(RegExp(r'\s+Edition$', caseSensitive: false), '').toUpperCase()).join(' + ')}',
@@ -384,7 +384,7 @@ class _CompletionSectionState extends State<CompletionSection> {
               OutlinedButton.icon(
                 onPressed: () => openMissing(context, t.label, {for (final w in t.weapons) w.weapon.name}),
                 icon: const Icon(Icons.grid_view, size: 16),
-                label: Text('BROWSE MISSING ${t.label}'),
+                label: Text('Browse missing ${t.label}'),
               ),
             ]),
           ),
@@ -419,16 +419,16 @@ class WishlistProgress extends StatelessWidget {
       final wide = MediaQuery.sizeOf(context).width >= 760;
       return Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Eyebrow('// WISHLIST PROGRESS'),
-          Text('HOW MANY YOU\'VE GOT', style: VText.d(20, weight: FontWeight.w900)),
+          const Eyebrow('// Wishlist progress'),
+          Text('How many you\'ve got', style: VText.d(20, weight: FontWeight.w900)),
           const SizedBox(height: 4),
           const Muted('Tracks every item you\'ve wishlisted. "Got" means you own it, whatever the reason, not just purchases logged here.', size: 12),
-          CompletionBar(label: 'ALL WISHLISTED ITEMS', owned: got, total: all.length),
+          CompletionBar(label: 'All wishlisted items', owned: got, total: all.length),
           for (final k in kCompletionKinds)
             if (byKind[k.$1] != null) CompletionBar(label: k.$2.toUpperCase(), owned: byKind[k.$1]!.$1, total: byKind[k.$1]!.$2, compact: true),
           if (weapons.isNotEmpty) ...[
             const SizedBox(height: 8),
-            const Eyebrow('PER WEAPON'),
+            const Eyebrow('Per weapon'),
             Wrap(spacing: 16, children: [
               for (final e in weapons)
                 SizedBox(
@@ -456,16 +456,16 @@ class HomeCompletion extends StatelessWidget {
       final next = [for (final t in types) (t, Milestone(t.owned, t.total))].where((x) => x.$2.next != null).toList()..sort((a, b) => a.$2.need.compareTo(b.$2.need));
       return Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Eyebrow('// COLLECTION COMPLETION'),
-          Text('WEAPON SKIN COLLECTION', style: VText.d(18, weight: FontWeight.w900)),
-          CompletionBar(label: 'ALL WEAPON SKINS', owned: owned, total: total),
+          const Eyebrow('// Collection completion'),
+          Text('Weapon skin collection', style: VText.d(18, weight: FontWeight.w900)),
+          CompletionBar(label: 'All weapon skins', owned: owned, total: total),
           if (next.isNotEmpty)
             Text.rich(TextSpan(style: VText.b(13, color: VColors.muted), children: [
               const TextSpan(text: 'Closest milestone: '),
               TextSpan(text: next.first.$1.label, style: VText.b(13, color: VColors.text, weight: FontWeight.w800)),
               TextSpan(text: ' — ${fmt(next.first.$2.need)} more skin${next.first.$2.need == 1 ? '' : 's'} for ${next.first.$2.next}%'),
             ])),
-          if (onOpen != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: onOpen, icon: const Icon(Icons.insights, size: 18), label: const Text('SEE FULL COMPLETION'))),
+          if (onOpen != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: onOpen, icon: const Icon(Icons.insights, size: 18), label: const Text('See full completion'))),
         ]),
       );
     });

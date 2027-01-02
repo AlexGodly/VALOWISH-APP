@@ -197,7 +197,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
             body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final r in rows) _player(s, r, partyColor, r.p.team == myTeam)]);
         }
         return Scaffold(
-          appBar: AppBar(title: const Text('MATCH DETAILS'), actions: [
+          appBar: AppBar(title: const Text('Match details'), actions: [
             IconButton(tooltip: 'Share this match', icon: const Icon(Icons.ios_share), onPressed: () => _share(context, s, m, map, mine, my, other, won)),
           ]),
           body: ListView(padding: pagePad(context, top: 8, bottom: 60), children: [head, const SizedBox(height: 12), if (at >= 0) ...[_mine(rows, at), const SizedBox(height: 12)], VwLobby([for (final p in m.players) if (p.puuid != me && p.name.isNotEmpty) p.puuid]), tabs, const SizedBox(height: 12), body]),
@@ -370,7 +370,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                         OutlinedButton.icon(
                           onPressed: ks.isEmpty ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoundViewer(match: m, round: n, kills: ks, me: me))),
                           icon: const Icon(Icons.map_outlined, size: 18),
-                          label: const Text('SEE IT ON THE MAP'),
+                          label: const Text('See it on the map'),
                         ),
                       ]),
                     ),
@@ -455,7 +455,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: FilledButton.icon(onPressed: () => pictureAction(_card, name: 'VALOWISH-match-${m.id.substring(0, 8)}', action: 'share', text: 'My ${map?.name ?? ''} match on VALOWISH'), icon: const Icon(Icons.ios_share), label: const Text('SHARE'))),
+            Expanded(child: FilledButton.icon(onPressed: () => pictureAction(_card, name: 'VALOWISH-match-${m.id.substring(0, 8)}', action: 'share', text: 'My ${map?.name ?? ''} match on VALOWISH'), icon: const Icon(Icons.ios_share), label: const Text('Share'))),
             const SizedBox(width: 8),
             IconButton.filledTonal(onPressed: () => pictureAction(_card, name: 'VALOWISH-match-${m.id.substring(0, 8)}', action: 'save'), icon: const Icon(Icons.download)),
             IconButton.filledTonal(onPressed: () => pictureAction(_card, name: 'VALOWISH-match-${m.id.substring(0, 8)}', action: 'copy'), icon: const Icon(Icons.copy)),
@@ -504,7 +504,7 @@ class MatchShareCard extends StatelessWidget {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(player, style: VText.b(15, weight: FontWeight.w800)), Text(agentName, style: VText.b(12, color: VColors.muted))])),
                     Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text('$my - $other', style: VText.d(26, weight: FontWeight.w900)),
-                      Text(won == true ? 'VICTORY' : won == false ? 'DEFEAT' : 'DRAW', style: VText.m(10, color: won == true ? VColors.green : won == false ? VColors.red : VColors.muted)),
+                      Text(won == true ? 'Victory' : won == false ? 'Defeat' : 'Draw', style: VText.m(10, color: won == true ? VColors.green : won == false ? VColors.red : VColors.muted)),
                     ]),
                   ]),
                 ]),
@@ -524,7 +524,7 @@ class MatchShareCard extends StatelessWidget {
               const SizedBox(width: 6),
               Text('VALOWISH', style: VText.d(14, weight: FontWeight.w900)),
               const Spacer(),
-              Text('BY ALEX GODLY', style: VText.m(9)),
+              Text('By alex godly', style: VText.m(9)),
             ]),
           ),
         ]),
@@ -615,7 +615,7 @@ class _PlayerMoreState extends State<_PlayerMore> {
         const SizedBox(height: 10),
         FilledButton.tonal(
           onPressed: () => openPlayerProfile(context, puuid: p.puuid, name: p.name, tag: p.tag, level: widget.level, agent: p.agent),
-          child: const Text('OPEN PROFILE'),
+          child: const Text('Open profile'),
         ),
       ]),
     );
@@ -657,7 +657,7 @@ class _RoundViewerState extends State<RoundViewer> {
           ]),
         );
     return Scaffold(
-      appBar: AppBar(title: Text('ROUND ${widget.round + 1}')),
+      appBar: AppBar(title: Text('Round ${widget.round + 1}')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
         AspectRatio(
           aspectRatio: 1,

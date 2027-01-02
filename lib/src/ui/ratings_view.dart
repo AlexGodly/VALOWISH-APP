@@ -46,7 +46,7 @@ class RatingBadge extends StatelessWidget {
             return Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.star_border_rounded, size: 13, color: VColors.muted),
               const SizedBox(width: 2),
-              Text('NOT RATED', style: VText.m(9, color: VColors.muted)),
+              Text('Not rated', style: VText.m(9, color: VColors.muted)),
             ]);
           }
           return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -93,7 +93,7 @@ class _RatingSectionState extends State<RatingSection> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dc) => StatefulBuilder(builder: (dc, set) => AlertDialog(
-            title: const Text('YOUR RATING'),
+            title: const Text('Your rating'),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               Stars(picked, size: 34, onTap: (v) => set(() => picked = v)),
               Text(picked == 0 ? 'Tap a star · left half for ½' : '${_fmtStars(picked)} ★', style: VText.m(11, color: VColors.gold)),
@@ -101,9 +101,9 @@ class _RatingSectionState extends State<RatingSection> {
               TextField(controller: c, maxLength: 280, maxLines: 3, decoration: const InputDecoration(hintText: 'A short review (optional)')),
             ]),
             actions: [
-              if (mine != null) TextButton(onPressed: () => Navigator.pop(dc, null), child: const Text('CANCEL')),
-              if (mine == null) TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('CANCEL')),
-              FilledButton(onPressed: () => Navigator.pop(dc, true), child: const Text('SAVE')),
+              if (mine != null) TextButton(onPressed: () => Navigator.pop(dc, null), child: const Text('Cancel')),
+              if (mine == null) TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(dc, true), child: const Text('Save')),
             ],
           )),
     );
@@ -139,7 +139,7 @@ class _RatingSectionState extends State<RatingSection> {
         return Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Text('RATINGS', style: VText.d(18, weight: FontWeight.w900)),
+              Text('Ratings', style: VText.d(18, weight: FontWeight.w900)),
               const SizedBox(width: 10),
               if (sum != null && sum.count > 0) ...[
                 Stars(sum.average),
@@ -154,7 +154,7 @@ class _RatingSectionState extends State<RatingSection> {
               const Muted('Sign in to your VALOWISH account to rate it.', size: 12)
             else
               Row(children: [
-                Text(myStars == null ? 'RATE IT' : 'YOUR RATING', style: VText.m(10)),
+                Text(myStars == null ? 'Rate it' : 'Your rating', style: VText.m(10)),
                 const SizedBox(width: 8),
                 Stars((myStars ?? 0).toDouble(), size: 26, onTap: busy ? null : (v) => _rate(s, v, mine)),
                 const Spacer(),
@@ -164,7 +164,7 @@ class _RatingSectionState extends State<RatingSection> {
                       await Ratings.instance.remove(widget.id);
                       await _reload();
                     },
-                    child: const Text('REMOVE'),
+                    child: const Text('Remove'),
                   ),
               ]),
             if (mine != null && mine.text.isNotEmpty) Text('"${mine.text}"', style: VText.b(13, color: VColors.muted)),

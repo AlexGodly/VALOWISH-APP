@@ -9,7 +9,7 @@ import 'widgets.dart';
 class MailboxScreen extends StatelessWidget {
   const MailboxScreen({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('RIOT MESSAGES')), body: const MailboxView());
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Riot messages')), body: const MailboxView());
 }
 
 /// The mailbox list on its own (Social → Mail, and the Riot Messages page).
@@ -68,12 +68,12 @@ class _MailboxViewState extends State<MailboxView> {
                     _load();
                   },
                   icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('REFRESH')),
+                  label: const Text('Refresh')),
             ),
           if (error != null) Panel(accent: VColors.amber, child: Text(error!, style: VText.b(13))),
           if (l == null && error == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
           if (l != null && l.isEmpty)
-            const Padding(padding: EdgeInsets.all(40), child: Center(child: Muted('No messages. Riot sends report feedback and notices here.'))),
+            const Padding(padding: EdgeInsets.all(40), child: Center(child: EmptyPlate('No messages. Riot sends report feedback and notices here.'))),
           if (l != null)
             for (final m in l)
               Padding(
@@ -97,11 +97,11 @@ class _MailboxViewState extends State<MailboxView> {
                         Text(m.body, maxLines: open.contains(m.id) ? null : 2, overflow: open.contains(m.id) ? null : TextOverflow.ellipsis, style: VText.b(13, color: VColors.muted)),
                         const SizedBox(height: 6),
                         Row(children: [
-                          TextButton(onPressed: () => setState(() => open.contains(m.id) ? open.remove(m.id) : open.add(m.id)), child: Text(open.contains(m.id) ? 'SHOW LESS' : 'READ MORE')),
+                          TextButton(onPressed: () => setState(() => open.contains(m.id) ? open.remove(m.id) : open.add(m.id)), child: Text(open.contains(m.id) ? 'Show less' : 'Read more')),
                           const Spacer(),
                           TextButton.icon(
                             onPressed: () async {
-                              final ok = await confirm(context, title: 'DELETE THIS MESSAGE?', ok: 'DELETE', message: 'It is removed from your Riot mailbox in the game too.');
+                              final ok = await confirm(context, title: 'Delete this message?', ok: 'Delete', message: 'It is removed from your Riot mailbox in the game too.');
                               if (!ok || !context.mounted) return;
                               try {
                                 await MailboxApi(s.riot.client).delete(s.riot.active!, m);
@@ -111,7 +111,7 @@ class _MailboxViewState extends State<MailboxView> {
                               }
                             },
                             icon: const Icon(Icons.delete_outline, size: 18),
-                            label: const Text('DELETE'),
+                            label: const Text('Delete'),
                           ),
                         ]),
                       ]),

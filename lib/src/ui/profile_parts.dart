@@ -107,7 +107,7 @@ class ItemArt extends StatelessWidget {
       return Container(
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(it.known ? it.name.toUpperCase() : 'TITLE', maxLines: 1, style: VText.d(19, weight: FontWeight.w900, color: VColors.gold))),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(it.known ? it.name.toUpperCase() : 'Title', maxLines: 1, style: VText.d(19, weight: FontWeight.w900, color: VColors.gold))),
       );
     }
     if (it.icon.isEmpty) return Center(child: Icon(Icons.image_outlined, color: itemColor(it).withValues(alpha: 0.5)));
@@ -223,7 +223,7 @@ class _ItemGridState extends State<ItemGrid> {
           if (widget.count > n)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: OutlinedButton(onPressed: () => setState(() => shown += widget.page * 2), child: Text('SHOW ${(widget.count - n).clamp(0, widget.page * 2)} MORE')),
+              child: OutlinedButton(onPressed: () => setState(() => shown += widget.page * 2), child: Text('Show ${(widget.count - n).clamp(0, widget.page * 2)} more')),
             ),
         ]);
       });

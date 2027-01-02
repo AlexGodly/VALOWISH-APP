@@ -237,7 +237,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
               padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
               child: Row(children: [
                 Text('// ', style: VText.m(11, color: VColors.red)),
-                Expanded(child: Text('STORE HISTORY', style: VText.d(22, weight: FontWeight.w900))),
+                Expanded(child: Text('Store history', style: VText.d(22, weight: FontWeight.w900))),
                 ...actions,
               ]),
             ),
@@ -272,7 +272,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
         );
         if (widget.embedded) return content;
         return Scaffold(
-          appBar: AppBar(title: const Text('STORE HISTORY'), actions: actions, bottom: viewBar),
+          appBar: AppBar(title: const Text('Store history'), actions: actions, bottom: viewBar),
           body: content,
         );
       }),
@@ -291,7 +291,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
             ),
           ),
           const SizedBox(width: 8),
-          PremiumChip(avatar: const Icon(Icons.favorite, size: 14, color: VColors.red), label: const Text('WISHES ONLY'), selected: wishesOnly, onSelected: (v) => setState(() => wishesOnly = v)),
+          PremiumChip(avatar: const Icon(Icons.favorite, size: 14, color: VColors.red), label: const Text('Wishes only'), selected: wishesOnly, onSelected: (v) => setState(() => wishesOnly = v)),
         ]),
         const SizedBox(height: 6),
         SingleChildScrollView(
@@ -301,7 +301,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
               Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(o.$2), selected: source == o.$1, onSelected: (_) => setState(() => source = o.$1))),
             const Tooltip(
               message: 'Store Simulator days arrive with the Store Simulator. Everything here is your real store.',
-              child: Chip(avatar: Icon(Icons.verified, size: 14, color: VColors.green), label: Text('REAL STORE')),
+              child: Chip(avatar: Icon(Icons.verified, size: 14, color: VColors.green), label: Text('Real store')),
             ),
           ]),
         ),
@@ -428,7 +428,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
     final dayPart = <Widget>[
       Row(children: [
         IconButton(tooltip: 'Previous day', onPressed: () => step(-1), icon: const Icon(Icons.chevron_left)),
-        Expanded(child: Text('STORE ON ${niceDay(selected).toUpperCase()}', textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w900))),
+        Expanded(child: Text('Store on ${niceDay(selected).toUpperCase()}', textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w900))),
         IconButton(tooltip: 'Next day', onPressed: () => step(1), icon: const Icon(Icons.chevron_right)),
       ]),
       if (day != null) Center(child: TagChip(_howLabel(day.how), color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted)),
@@ -443,13 +443,13 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
         },
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (day == null)
-            const Panel(child: Muted('No store recorded that day.'))
+            const EmptyPlate('No store recorded that day.')
           else if (tab == 'all') ...[
             if (day.daily.isNotEmpty) section('DAILY STORE', Icons.storefront, VColors.red, _offers(context, s, puuid, day.daily, day.date)),
             if (day.accessories.isNotEmpty) section('ACCESSORIES', Icons.style_outlined, VColors.gold, _offers(context, s, puuid, day.accessories, day.date)),
             if (day.night.isNotEmpty) section('NIGHT MARKET', Icons.nightlight_round, VColors.violet, _offers(context, s, puuid, day.night, day.date, night: true)),
             if (day.bundles.isNotEmpty) section('BUNDLES', Icons.inventory_2_outlined, const VColor(0xFF4AA3DF), bundles(day)),
-            if (_ids(day).isEmpty) const Panel(child: Muted('Nothing recorded that day.')),
+            if (_ids(day).isEmpty) const EmptyPlate('Nothing recorded that day.'),
           ] else if (_ids(day).isEmpty)
             Panel(child: Muted(switch (tab) { 'night' => 'No Night Market that day.', 'bundles' => 'No bundles recorded that day.', 'accessories' => 'No accessories recorded that day.', _ => 'No daily offers recorded that day.' }))
           else if (tab == 'bundles')
@@ -460,7 +460,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
       ),
     ];
     final monthPart = <Widget>[
-      Text('THIS MONTH', style: VText.d(18, weight: FontWeight.w900)),
+      Text('This month', style: VText.d(18, weight: FontWeight.w900)),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: StatTile('${m.days}', 'Days')),
@@ -509,7 +509,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
           child: Row(children: [
             Text('${_months[dt.month - 1].toUpperCase()} ${dt.year}', style: VText.d(16, weight: FontWeight.w900)),
             const Spacer(),
-            Text('${perMonth[mk]} DAY${perMonth[mk] == 1 ? '' : 'S'}', style: VText.m(10)),
+            Text('${perMonth[mk]} day${perMonth[mk] == 1 ? '' : 's'}', style: VText.m(10)),
           ]),
         ));
       }
@@ -528,8 +528,8 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
                 SizedBox(width: 92, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(niceDay(day.date).toUpperCase(), style: VText.m(10, color: VColors.text)),
                   Text(_howLabel(day.how), style: VText.m(8, color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted)),
-                  if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
-                  if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
+                  if (day.night.isNotEmpty) Text('Night market', style: VText.m(8, color: VColors.violet)),
+                  if (hit) Text('Wishlist', style: VText.m(8, color: VColors.red)),
                 ])),
                 if (!open)
                   for (final id in ids.take(tab == 'night' ? 6 : 4))
@@ -550,7 +550,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
                       ),
                     )
                 else
-                  Expanded(child: Text('${ids.length} ${switch (tab) { 'night' => 'NIGHT MARKET OFFERS', 'accessories' => 'ACCESSORIES', 'bundles' => 'BUNDLES', 'all' => 'OFFERS', _ => 'DAILY OFFERS' }}', style: VText.m(10))),
+                  Expanded(child: Text('${ids.length} ${switch (tab) { 'night' => 'Night market offers', 'accessories' => 'Accessories', 'bundles' => 'Bundles', 'all' => 'Offers', _ => 'Daily offers' }}', style: VText.m(10))),
                 AnimatedRotation(turns: open ? 0.5 : 0, duration: const Duration(milliseconds: 200), child: const Icon(Icons.expand_more, color: VColors.muted)),
               ]),
             ),
@@ -566,7 +566,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
                         _offers(context, s, puuid, ids, day.date, night: tab == 'night'),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: TextButton.icon(onPressed: () => _jump(day.day), icon: const Icon(Icons.calendar_month, size: 16), label: const Text('SEE IN THE CALENDAR')),
+                          child: TextButton.icon(onPressed: () => _jump(day.day), icon: const Icon(Icons.calendar_month, size: 16), label: const Text('See in the calendar')),
                         ),
                       ]),
                     ),
@@ -625,7 +625,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
         ),
       const SizedBox(height: 10),
       Row(children: [
-        Text('RECORDS  ${recs.length}', style: VText.d(18, weight: FontWeight.w900)),
+        Text('Records  ${recs.length}', style: VText.d(18, weight: FontWeight.w900)),
         const Spacer(),
         PremiumSwitch<bool>(
           compact: true,
@@ -722,14 +722,14 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
           child: Padding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(c).viewInsets.bottom),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('EDIT WISH RECORD', style: VText.d(20, weight: FontWeight.w900)),
+              Text('Edit wish record', style: VText.d(20, weight: FontWeight.w900)),
               Text(it.known ? it.name : r.id, style: VText.b(13, color: VColors.muted)),
               const SizedBox(height: 8),
               row('wished', 'Wished on', r.estimated ? null : r.wished),
               row('seen', 'First seen in your store', r.seen),
               row('bought', 'Bought on', r.bought),
               const SizedBox(height: 6),
-              Text('STATUS', style: VText.m(10)),
+              Text('Status', style: VText.m(10)),
               const SizedBox(height: 4),
               Wrap(spacing: 6, children: [
                 for (final st in const [('auto', 'Automatic'), ('waiting', 'Waiting'), ('seen', 'Seen'), ('bought', 'Bought')])
@@ -746,7 +746,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
                       s.data.save();
                       Navigator.pop(c);
                     },
-                    child: const Text('RESET ALL')),
+                    child: const Text('Reset all')),
                 const Spacer(),
                 FilledButton(
                     onPressed: () {
@@ -760,7 +760,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
                       s.data.save();
                       Navigator.pop(c);
                     },
-                    child: const Text('SAVE')),
+                    child: const Text('Save')),
               ]),
             ]),
           ),
@@ -898,7 +898,7 @@ class _StoreTypeTabs extends StatelessWidget {
             ]),
             const SizedBox(height: 6),
             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(k.$2, style: VText.d(15, weight: FontWeight.w900, color: on ? VColors.text : VColors.muted))),
-            Text('${counts[k.$1] ?? 0} DAYS', style: VText.m(9, color: on ? k.$4 : VColors.muted)),
+            Text('${counts[k.$1] ?? 0} days', style: VText.m(9, color: on ? k.$4 : VColors.muted)),
           ]),
         ),
       );
@@ -948,7 +948,7 @@ class ShopStatsScreen extends StatelessWidget {
   const ShopStatsScreen({super.key, required this.puuid, required this.riotId});
   final String puuid, riotId;
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('STORE STATISTICS')), body: ShopStatsView(puuid: puuid, riotId: riotId));
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Store statistics')), body: ShopStatsView(puuid: puuid, riotId: riotId));
 }
 
 class ShopStatsView extends StatefulWidget {
@@ -985,7 +985,7 @@ class _ShopStatsViewState extends State<ShopStatsView> {
       if (wishView == 'never') gaps.removeWhere((g) => g.$2 != null);
       gaps.sort((a, b) => (b.$2 ?? 1 << 30).compareTo(a.$2 ?? 1 << 30));
       Widget bars(Map<String, int> m, Color Function(String) color) {
-        if (m.isEmpty) return const Muted('Nothing recorded yet.');
+        if (m.isEmpty) return const EmptyPlate('Nothing recorded yet.');
         final total = m.values.fold<int>(0, (a, b) => a + b);
         final e = m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
         return Column(children: [
@@ -1012,12 +1012,12 @@ class _ShopStatsViewState extends State<ShopStatsView> {
           const SizedBox(height: 8),
           Wrap(spacing: 6, children: [
             for (final p in const [7, 30, 90, 0])
-              PremiumChip(label: Text(p == 0 ? 'ALL TIME' : 'LAST $p DAYS'), selected: period == p, onSelected: (_) => setState(() => period = p)),
+              PremiumChip(label: Text(p == 0 ? 'All time' : 'Last $p days'), selected: period == p, onSelected: (_) => setState(() => period = p)),
           ]),
           const SizedBox(height: 4),
           Muted(range, size: 11),
           const SizedBox(height: 12),
-          Text('OVERVIEW', style: VText.d(18, weight: FontWeight.w900)),
+          Text('Overview', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final t in [
@@ -1030,16 +1030,16 @@ class _ShopStatsViewState extends State<ShopStatsView> {
               SizedBox(width: 150, child: StatTile(t.$1, t.$2)),
           ]),
           const SizedBox(height: 16),
-          Text('WEAPON DISTRIBUTION', style: VText.d(18, weight: FontWeight.w900)),
+          Text('Weapon distribution', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 8),
           bars(st.byWeapon, (_) => VColors.red),
           const SizedBox(height: 16),
-          Text('TIER DISTRIBUTION', style: VText.d(18, weight: FontWeight.w900)),
+          Text('Tier distribution', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 8),
           bars(st.byEdition, (e) => Color(editionNamed(e)?.color ?? 0xFF6B7682)),
           if (st.mostSeen.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('MOST SEEN', style: VText.d(18, weight: FontWeight.w900)),
+            Text('Most seen', style: VText.d(18, weight: FontWeight.w900)),
             const SizedBox(height: 6),
             for (final e in st.mostSeen)
               CosmeticRow(item: s.catalog.item(e.key), onTap: () => openSkin(context, e.key), trailing: Padding(
@@ -1049,7 +1049,7 @@ class _ShopStatsViewState extends State<ShopStatsView> {
           ],
           if (seenCount + neverCount > 0) ...[
             const SizedBox(height: 16),
-            Text('YOUR WISHLIST IN THE SHOP', style: VText.d(18, weight: FontWeight.w900)),
+            Text('Your wishlist in the shop', style: VText.d(18, weight: FontWeight.w900)),
             const Muted('Days since each wishlisted skin was last in your daily store.', size: 11),
             const SizedBox(height: 8),
             CutTabs(
@@ -1062,12 +1062,12 @@ class _ShopStatsViewState extends State<ShopStatsView> {
             for (final g in gaps.take(15))
               CosmeticRow(item: g.$1, onTap: () => openSkin(context, g.$1.id), trailing: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(g.$2 == null ? 'NEVER' : '${g.$2}d', style: VText.m(11, color: g.$2 == null ? VColors.muted : VColors.text)),
+                child: Text(g.$2 == null ? 'Never' : '${g.$2}d', style: VText.m(11, color: g.$2 == null ? VColors.muted : VColors.text)),
               )),
           ],
           if (perMonth.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('DAYS RECORDED PER MONTH', style: VText.d(18, weight: FontWeight.w900)),
+            Text('Days recorded per month', style: VText.d(18, weight: FontWeight.w900)),
             const SizedBox(height: 8),
             for (final e in perMonth.entries.take(12))
               Padding(
@@ -1082,7 +1082,7 @@ class _ShopStatsViewState extends State<ShopStatsView> {
               ),
           ],
           const SizedBox(height: 16),
-          Text('HOW RECORDS WERE CAPTURED', style: VText.d(18, weight: FontWeight.w900)),
+          Text('How records were captured', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 6),
           Panel(child: Text('${st.app} opened in the app · ${st.auto} automatic', style: VText.b(13))),
           const SizedBox(height: 10),
@@ -1123,11 +1123,11 @@ class _HistoryBundleCardState extends State<HistoryBundleCard> {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.known ? item.name.toUpperCase() : 'BUNDLE', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
+            Text(item.known ? item.name.toUpperCase() : 'Bundle', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
             const SizedBox(height: 4),
             Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (c.price != null) CurrencyAmount(Currency.vp, c.price!, size: 13, color: VColors.gold),
-              if (c.lines.isNotEmpty) Text('$owned/${c.lines.length} OWNED', style: VText.m(10, color: owned == c.lines.length ? VColors.green : VColors.muted)),
+              if (c.lines.isNotEmpty) Text('$owned/${c.lines.length} owned', style: VText.m(10, color: owned == c.lines.length ? VColors.green : VColors.muted)),
             ]),
           ]),
         ),
@@ -1170,7 +1170,7 @@ class _HistoryBundleCardState extends State<HistoryBundleCard> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Expanded(child: Center(child: l.item.icon.isEmpty ? const SizedBox() : webImage(l.item.icon, fit: BoxFit.contain))),
                             Text(l.item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w700)),
-                            Text(mine ? 'OWNED' : (l.included ? 'INCLUDED' : (l.price ?? l.basePrice) == null ? '' : '${l.price ?? l.basePrice} VP'), style: VText.m(8, color: mine ? VColors.green : VColors.gold)),
+                            Text(mine ? 'Owned' : (l.included ? 'Included' : (l.price ?? l.basePrice) == null ? '' : '${l.price ?? l.basePrice} VP'), style: VText.m(8, color: mine ? VColors.green : VColors.gold)),
                           ]),
                         ),
                       );

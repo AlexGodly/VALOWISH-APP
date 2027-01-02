@@ -97,7 +97,7 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('COLLECTORS')),
+      appBar: AppBar(title: const Text('Collectors')),
       body: ListenableBuilder(
         listenable: VwFriends.instance,
         builder: (context, _) {
@@ -141,7 +141,7 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
                 shape: cutShape(cut: 10, side: const BorderSide(color: VColors.gold, width: 1.2)),
                 child: ListTile(
                   leading: const Icon(Icons.badge_outlined, color: VColors.gold),
-                  title: Text('MY CARDS', style: VText.d(17, weight: FontWeight.w900)),
+                  title: Text('My cards', style: VText.d(17, weight: FontWeight.w900)),
                   subtitle: Text('Your card collection, the way it looks on your profile', style: VText.b(12, color: VColors.muted)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => openPerson(context, me, tab: 'cards'),
@@ -156,21 +156,21 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
             ),
             const SizedBox(height: 12),
             if (results != null) ...[
-              Text('RESULTS', style: VText.m(10)),
+              Text('Results', style: VText.m(10)),
               const SizedBox(height: 6),
-              if (results!.isEmpty) const Muted('No collector found with that name (or they hid their collection).'),
+              if (results!.isEmpty) const EmptyPlate('No collector found with that name (or they hid their collection).'),
               for (final x in results!) row(x),
               const SizedBox(height: 16),
             ],
             Row(children: [
-              Expanded(child: Text('MY VALOWISH FRIENDS', style: VText.m(10))),
+              Expanded(child: Text('My VALOWISH friends', style: VText.m(10))),
               if (vf.loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
             ]),
             const SizedBox(height: 6),
             if (!vf.signedIn)
               const Muted('Log in to your VALOWISH account to see your friends here.')
             else if (vf.loaded && vf.friends.isEmpty)
-              const Muted('No VALOWISH friends yet. Add some in the VALOWISH tab, or search above.')
+              const EmptyPlate('No VALOWISH friends yet. Add some in the VALOWISH tab, or search above.')
             else
               for (final x in vf.friends) row(x, sub: 'Friend · tap to see their collection'),
           ]);
@@ -371,15 +371,15 @@ class _CollectorProfileState extends State<CollectorProfile> {
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               // 27.6: their stats. 27.8: their leaderboard ranks.
-              if (d['counts'] != null || d['games'] != null || isMe) OutlinedButton.icon(onPressed: () => showCollectorStats(context, s, d, uname, isMe: isMe), icon: const Icon(Icons.query_stats, size: 18), label: const Text('STATS')),
-              if (widget.username.isNotEmpty) OutlinedButton.icon(onPressed: () => showCollectorRanks(context, widget.username), icon: const Icon(Icons.emoji_events_outlined, size: 18), label: const Text('RANKS')),
+              if (d['counts'] != null || d['games'] != null || isMe) OutlinedButton.icon(onPressed: () => showCollectorStats(context, s, d, uname, isMe: isMe), icon: const Icon(Icons.query_stats, size: 18), label: const Text('Stats')),
+              if (widget.username.isNotEmpty) OutlinedButton.icon(onPressed: () => showCollectorRanks(context, widget.username), icon: const Icon(Icons.emoji_events_outlined, size: 18), label: const Text('Ranks')),
               OutlinedButton.icon(
                 onPressed: () {
                   _load();
                   widget.onReload();
                 },
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('REFRESH'),
+                label: const Text('Refresh'),
               ),
             ]),
             const SizedBox(height: 22),
@@ -429,7 +429,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
                         TcgBook.instance.ensure(g);
                       }
                     },
-                    child: const Text('LOAD THEM'),
+                    child: const Text('Load them'),
                   ),
                 ]),
               ),
@@ -440,7 +440,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
         SliverPadding(
           padding: pagePad(context, top: 20, bottom: 120),
           sliver: SliverToBoxAdapter(
-            child: Center(child: f.kind.startsWith('tcg:') && !TcgBook.instance.loaded(f.kind.substring(4)) ? const CircularProgressIndicator() : const Muted('No cards match.')),
+            child: Center(child: f.kind.startsWith('tcg:') && !TcgBook.instance.loaded(f.kind.substring(4)) ? const CircularProgressIndicator() : const EmptyPlate('No cards match.')),
           ),
         )
       else if (view == 'book')
@@ -472,7 +472,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
                   });
                 },
                 icon: const Icon(Icons.fullscreen),
-                label: const Text('FULL SCREEN'),
+                label: const Text('Full screen'),
               ),
             ]),
           ),
@@ -639,7 +639,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
         toast(context, 'A background costs ${fmt(kBackgroundPrice)} WishCoins. You have ${fmt(book.coins)}.');
         return;
       }
-      final ok = await confirm(context, title: 'USE AS BACKGROUND?', message: '${it.name} as your profile background for ${fmt(kBackgroundPrice)} WishCoins. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
+      final ok = await confirm(context, title: 'Use as background?', message: '${it.name} as your profile background for ${fmt(kBackgroundPrice)} WishCoins. It stays unlocked, so you can switch back to it for free.', ok: 'Unlock');
       if (!ok || !mounted) return;
       if (!book.stats.spend(kBackgroundPrice, 'Collector background: ${it.name}')) return;
       s.data.root['collectorBgs'] = [...have, it.id];
@@ -681,12 +681,12 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
         final present = {for (final id in book.cards.keys) kindOf(id)}.where(kindNames.containsKey).toList();
         final w = MediaQuery.sizeOf(context).width;
         return Scaffold(
-          appBar: AppBar(title: const Text('PROFILE BACKGROUND'), actions: [
+          appBar: AppBar(title: const Text('Profile background'), actions: [
             if (cur.isNotEmpty)
               TextButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust())),
                 icon: const Icon(Icons.crop, size: 18),
-                label: const Text('CROP & MOVE'),
+                label: const Text('Crop & move'),
               ),
             if (cur.isNotEmpty)
               TextButton(
@@ -694,7 +694,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
                   setMyBackground(s, '');
                   Navigator.pop(context);
                 },
-                child: const Text('REMOVE'),
+                child: const Text('Remove'),
               ),
           ]),
           body: CustomScrollView(slivers: [
@@ -719,11 +719,11 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
                       PopupMenuItem(value: 'za', child: Text('Z to A')),
                       PopupMenuItem(value: 'copies', child: Text('Most copies')),
                     ],
-                    child: const Padding(padding: EdgeInsets.all(8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.sort, size: 18), SizedBox(width: 4), Text('SORT')])),
+                    child: const Padding(padding: EdgeInsets.all(8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.sort, size: 18), SizedBox(width: 4), Text('Sort')])),
                   ),
                 ]),
                 const SizedBox(height: 10),
-                if (all.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Muted('No cards match. Collect cards in Minigames to use them here.')),
+                if (all.isEmpty) const Padding(padding: EdgeInsets.all(20), child: EmptyPlate('No cards match. Collect cards in Minigames to use them here.')),
               ]),
             ),
             SliverPadding(
@@ -754,7 +754,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
                               if (on)
                                 const Icon(Icons.check_circle, color: VColors.gold, size: 16)
                               else if (owned)
-                                Text('FREE', style: VText.m(9, color: VColors.green))
+                                Text('Free', style: VText.m(9, color: VColors.green))
                               else
                                 CoinAmount(kBackgroundPrice, size: 11, color: VColors.white),
                             ]),
@@ -878,18 +878,18 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
     final w = math.min(MediaQuery.sizeOf(context).width - 32, 760.0);
     final h = w * 0.42;
     return Scaffold(
-      appBar: AppBar(title: const Text('CROP & MOVE'), actions: [
+      appBar: AppBar(title: const Text('Crop & move'), actions: [
         TextButton(onPressed: () => setState(() {
           x = 0;
           y = 0;
           z = 1;
-        }), child: const Text('RESET')),
+        }), child: const Text('Reset')),
         TextButton(
           onPressed: () {
             setMyBackground(s, encodeBg(id, x, y, z, shape));
             Navigator.pop(context);
           },
-          child: const Text('SAVE'),
+          child: const Text('Save'),
         ),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [

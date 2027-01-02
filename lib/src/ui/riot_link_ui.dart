@@ -44,7 +44,7 @@ class _RiotLinkBarState extends State<RiotLinkBar> {
                   if (!live)
                     TextButton(
                       onPressed: _looking ? null : _again,
-                      child: Text(_looking ? 'LOOKING…' : 'TRY AGAIN'),
+                      child: Text(_looking ? 'Looking…' : 'TRY again'),
                     ),
                 ]),
               ),

@@ -322,7 +322,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.preview ? 'WHAT OTHERS SEE' : 'PROFILE'),
+        title: Text(widget.preview ? 'What others see' : 'Profile'),
         actions: [
           if (data?['username'] != null) IconButton(tooltip: 'Copy the link', icon: const Icon(Icons.link), onPressed: () => _share(copy: true)),
         ],
@@ -471,8 +471,8 @@ class _ProfilePageState extends State<ProfilePage> {
       }
       return Wrap(spacing: 8, runSpacing: 8, children: [
         edit,
-        OutlinedButton.icon(onPressed: () => _edit(s, 'show'), icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('WHAT TO SHOW')),
-        OutlinedButton.icon(onPressed: preview, icon: const Icon(Icons.preview_outlined, size: 18), label: const Text('PREVIEW')),
+        OutlinedButton.icon(onPressed: () => _edit(s, 'show'), icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('What to show')),
+        OutlinedButton.icon(onPressed: preview, icon: const Icon(Icons.preview_outlined, size: 18), label: const Text('Preview')),
         share,
       ]);
     }
@@ -516,11 +516,11 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     return Wrap(spacing: 8, runSpacing: 8, children: [
       FriendButton(u),
-      if (games) FilledButton.icon(style: gold, onPressed: offer, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
-      if (games) OutlinedButton.icon(onPressed: gift, icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
-      if (party) OutlinedButton.icon(onPressed: invite, icon: const Icon(Icons.groups, size: 18), label: const Text('INVITE TO PARTY')),
-      if (canCompare) OutlinedButton.icon(onPressed: compare, icon: const Icon(Icons.compare_arrows, size: 18), label: const Text('COMPARE WITH ME')),
-      OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: const Text('SHARE')),
+      if (games) FilledButton.icon(style: gold, onPressed: offer, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('Offer a trade')),
+      if (games) OutlinedButton.icon(onPressed: gift, icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('Send a gift')),
+      if (party) OutlinedButton.icon(onPressed: invite, icon: const Icon(Icons.groups, size: 18), label: const Text('Invite to party')),
+      if (canCompare) OutlinedButton.icon(onPressed: compare, icon: const Icon(Icons.compare_arrows, size: 18), label: const Text('Compare with me')),
+      OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: const Text('Share')),
       if (s.cloud.user != null) _menu([(Icons.block, 'Block', () => _block(u))]),
     ]);
   }
@@ -870,7 +870,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final storesIn = [for (final k in stores) if (showAll || !folded.contains(k)) k];
     Widget more(int n, String what) => Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: OutlinedButton.icon(onPressed: () => setState(() => _unfold = !_unfold), icon: Icon(_unfold ? Icons.unfold_less : Icons.unfold_more, size: 18), label: Text(_unfold ? 'SHOW FEWER' : 'SHOW $n MORE $what${n == 1 ? '' : 'S'}')),
+          child: OutlinedButton.icon(onPressed: () => setState(() => _unfold = !_unfold), icon: Icon(_unfold ? Icons.unfold_less : Icons.unfold_more, size: 18), label: Text(_unfold ? 'Show fewer' : 'Show $n more $what${n == 1 ? '' : 's'}')),
         );
     // 38.0: each section by its name, so they can be in any order or left out.
     final parts = <String, List<Widget>>{
@@ -926,7 +926,7 @@ class _ProfilePageState extends State<ProfilePage> {
               for (final x in played.take(per == 2 ? _shownMatches + 1 : _shownMatches)) SizedBox(width: w, child: MatchTile(x.$3, who: several ? who(x.$2) : '', onTap: () => _matches(x.$2, asMap(acc[x.$2])))),
             ]);
           }),
-          if (played.length > _shownMatches + 1) Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: OutlinedButton(onPressed: () => setState(() => _shownMatches += 10), child: const Text('SHOW MORE MATCHES')))),
+          if (played.length > _shownMatches + 1) Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: OutlinedButton(onPressed: () => setState(() => _shownMatches += 10), child: const Text('Show more matches')))),
         ],
       ],
       'favorites': [
@@ -1037,31 +1037,31 @@ class _FriendButtonState extends State<FriendButton> {
             return OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: VColors.green, side: const BorderSide(color: VColors.green)),
               onPressed: () async {
-                if (await confirm(context, title: 'REMOVE FRIEND?', message: '$n and you stop being VALOWISH friends. You can send a new request any time.', ok: 'REMOVE', danger: true)) await _do(() => f.remove(u).then((_) => null), 'Friend removed');
+                if (await confirm(context, title: 'Remove friend?', message: '$n and you stop being VALOWISH friends. You can send a new request any time.', ok: 'Remove', danger: true)) await _do(() => f.remove(u).then((_) => null), 'Friend removed');
               },
               icon: const Icon(Icons.check, size: 18),
-              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('FRIENDS', maxLines: 1)),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Friends', maxLines: 1)),
             );
           }
           if (f.isSent(u)) {
             return OutlinedButton.icon(
               onPressed: () async {
-                if (await confirm(context, title: 'TAKE BACK THE REQUEST?', message: '$n won\'t see your friend request anymore.', ok: 'TAKE IT BACK')) await _do(() => f.remove(u).then((_) => null), 'Request taken back');
+                if (await confirm(context, title: 'Take back the request?', message: '$n won\'t see your friend request anymore.', ok: 'Take it back')) await _do(() => f.remove(u).then((_) => null), 'Request taken back');
               },
               icon: const Icon(Icons.schedule, size: 18),
-              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('REQUEST SENT', maxLines: 1)),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Request sent', maxLines: 1)),
             );
           }
           if (f.isIncoming(u)) {
             return Wrap(spacing: 8, children: [
-              FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => _do(() => f.answer(u, true).then((_) => null), 'You and $n are friends now'), icon: const Icon(Icons.check, size: 18), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('ACCEPT', maxLines: 1))),
-              OutlinedButton(onPressed: () => _do(() => f.answer(u, false).then((_) => null)), child: const Text('DENY')),
+              FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => _do(() => f.answer(u, true).then((_) => null), 'You and $n are friends now'), icon: const Icon(Icons.check, size: 18), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Accept', maxLines: 1))),
+              OutlinedButton(onPressed: () => _do(() => f.answer(u, false).then((_) => null)), child: const Text('Deny')),
             ]);
           }
           return FilledButton.icon(
             onPressed: () => f.signedIn ? _do(() => f.send(u)) : toast(context, 'Log in to your VALOWISH account to add friends.'),
             icon: const Icon(Icons.person_add_alt_1, size: 18),
-            label: const FittedBox(fit: BoxFit.scaleDown, child: Text('ADD FRIEND', maxLines: 1)),
+            label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Add friend', maxLines: 1)),
           );
         },
       );

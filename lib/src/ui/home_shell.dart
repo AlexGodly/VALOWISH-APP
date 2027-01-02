@@ -260,7 +260,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final days = await showModalBottomSheet<int>(
       context: context,
       builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const ListTile(title: Text('HIDE THIS NOTE', style: TextStyle(fontWeight: FontWeight.w800))),
+        const ListTile(title: Text('Hide this note', style: TextStyle(fontWeight: FontWeight.w800))),
         ListTile(leading: const Icon(Icons.today), title: const Text('Remind me in 1 day'), onTap: () => Navigator.pop(c, 1)),
         ListTile(leading: const Icon(Icons.date_range), title: const Text('Remind me in 1 week'), onTap: () => Navigator.pop(c, 7)),
         ListTile(leading: const Icon(Icons.calendar_month), title: const Text('Remind me in 1 month'), onTap: () => Navigator.pop(c, 30)),
@@ -669,11 +669,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
             child: Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('UPDATE AVAILABLE', style: VText.m(10, color: VColors.red)),
+                Text('Update available', style: VText.m(10, color: VColors.red)),
                 Text(u.latestName.toUpperCase(), style: VText.d(17, weight: FontWeight.w800)),
               ])),
-              TextButton(onPressed: () => showUpdatePopup(context), child: const Text('UPDATE')),
-              TextButton(onPressed: u.dismiss, child: Text('LATER', style: VText.d(14, color: VColors.muted, weight: FontWeight.w700))),
+              TextButton(onPressed: () => showUpdatePopup(context), child: const Text('Update')),
+              TextButton(onPressed: u.dismiss, child: Text('Later', style: VText.d(14, color: VColors.muted, weight: FontWeight.w700))),
             ]),
           ),
         );

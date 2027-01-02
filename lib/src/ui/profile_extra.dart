@@ -76,7 +76,7 @@ class _ProfileBadgesState extends State<ProfileBadges> {
                 icon: Icons.military_tech_outlined,
                 color: VColors.gold,
                 sub: '$n badge${n == 1 ? '' : 's'}${widget.hidden > 0 ? ', ${widget.hidden} hidden' : ''}',
-                trailing: widget.onEdit == null ? null : OutlinedButton.icon(onPressed: widget.onEdit, icon: const Icon(Icons.tune, size: 18), label: const Text('ORDER'))),
+                trailing: widget.onEdit == null ? null : OutlinedButton.icon(onPressed: widget.onEdit, icon: const Icon(Icons.tune, size: 18), label: const Text('Order'))),
             if (n == 0)
               ProfileEmpty(Icons.military_tech_outlined, 'No badges yet', widget.me ? 'Badges you get from drops, codes and events show here.' : '${widget.name} has no badges to show.')
             else ...[
@@ -92,7 +92,7 @@ class _ProfileBadgesState extends State<ProfileBadges> {
                 final cols = (box.maxWidth / 330).floor().clamp(1, 5), w = (box.maxWidth - 10 * (cols - 1)) / cols - 0.01;
                 return Wrap(spacing: 10, runSpacing: 10, children: [for (final b in l) SizedBox(width: w, child: BadgeTile(b))]);
               }),
-              if (l.isEmpty) const Padding(padding: EdgeInsets.all(26), child: Center(child: Muted('No badge has that name.'))),
+              if (l.isEmpty) const Padding(padding: EdgeInsets.all(26), child: Center(child: EmptyPlate('No badge has that name.'))),
             ],
           ]);
         },
@@ -146,7 +146,7 @@ class _ProfileRankingsState extends State<ProfileRankings> {
           icon: Icons.leaderboard_outlined,
           color: VColors.violet,
           sub: best == null ? 'Places on every VALOWISH leaderboard' : 'Best place: number ${fmt((have[best.$1]!['rank'] as num?) ?? 0)} in ${best.$2}',
-          trailing: OutlinedButton(onPressed: () => showLeaderboards(context), child: const Text('ALL BOARDS'))),
+          trailing: OutlinedButton(onPressed: () => showLeaderboards(context), child: const Text('All boards'))),
       if (failed)
         const ProfileEmpty(Icons.cloud_off_outlined, 'That didn\'t load', 'Check your connection and open this tab again.')
       else if (l == null)

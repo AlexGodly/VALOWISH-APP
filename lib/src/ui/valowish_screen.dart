@@ -132,7 +132,7 @@ class _LogIn extends StatelessWidget {
               FilledButton(
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16)),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
-                child: Text('LOG IN OR CREATE AN ACCOUNT', style: VText.d(17, weight: FontWeight.w900, color: Colors.white)),
+                child: Text('Log in or create an account', style: VText.d(17, weight: FontWeight.w900, color: Colors.white)),
               ),
             ]),
           ),

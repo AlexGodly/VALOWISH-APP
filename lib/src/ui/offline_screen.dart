@@ -68,7 +68,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('OFFLINE & STORAGE')),
+      appBar: AppBar(title: const Text('Offline & storage')),
       body: ListenableBuilder(
         listenable: MediaCache.instance,
         builder: (context, _) {
@@ -94,13 +94,13 @@ class _OfflineScreenState extends State<OfflineScreen> {
                   Panel(
                     accent: VColors.red,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(preparing ? 'PREPARING THE LIST…' : 'DOWNLOADING ${job!.$3.toUpperCase()}', style: VText.d(16, weight: FontWeight.w900)),
+                      Text(preparing ? 'Preparing the list…' : 'Downloading ${job!.$3.toUpperCase()}', style: VText.d(16, weight: FontWeight.w900)),
                       const SizedBox(height: 8),
                       LinearProgressIndicator(value: preparing || job!.$2 == 0 ? null : job.$1 / job.$2, minHeight: 6, color: VColors.red, backgroundColor: VColors.line),
                       const SizedBox(height: 6),
                       Row(children: [
                         Expanded(child: Text(preparing ? '' : '${job!.$1} of ${job.$2}', style: VText.m(10))),
-                        if (!preparing) TextButton(onPressed: m.cancel, child: const Text('STOP')),
+                        if (!preparing) TextButton(onPressed: m.cancel, child: const Text('Stop')),
                       ]),
                     ]),
                   ),
@@ -122,23 +122,23 @@ class _OfflineScreenState extends State<OfflineScreen> {
                       FilledButton.icon(
                         onPressed: job != null || preparing ? null : () => _run(s, videos: false),
                         icon: const Icon(Icons.download, size: 18),
-                        label: const Text('DOWNLOAD ALL ARTWORK'),
+                        label: const Text('Download all artwork'),
                       ),
                       OutlinedButton.icon(
                         onPressed: job != null || preparing ? null : () => _run(s, videos: false, force: true),
                         icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text('REFRESH ALL'),
+                        label: const Text('Refresh all'),
                       ),
                       OutlinedButton.icon(
                         onPressed: job != null
                             ? null
                             : () async {
-                                if (await confirm(context, title: 'CLEAR ARTWORK?', message: 'Removes the pictures kept on this device. They download again as you use VALOWISH online.', ok: 'CLEAR')) {
+                                if (await confirm(context, title: 'Clear artwork?', message: 'Removes the pictures kept on this device. They download again as you use VALOWISH online.', ok: 'Clear')) {
                                   await m.clear(videos: false);
                                 }
                               },
                         icon: const Icon(Icons.delete_outline, size: 18),
-                        label: const Text('CLEAR'),
+                        label: const Text('Clear'),
                       ),
                     ]),
                     const SizedBox(height: 6),
@@ -150,7 +150,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                 const SizedBox(height: 6),
                 Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('$videos SKIN VIDEOS', style: VText.d(18, weight: FontWeight.w900)),
+                    Text('$videos skin videos', style: VText.d(18, weight: FontWeight.w900)),
                     const Muted('The level and variant previews. Downloaded videos play offline. They take a lot of space (often a few GB), so download them only if you want them.', size: 11),
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, runSpacing: 8, children: [
@@ -158,23 +158,23 @@ class _OfflineScreenState extends State<OfflineScreen> {
                         onPressed: job != null || preparing || videos == 0
                             ? null
                             : () async {
-                                if (await confirm(context, title: 'DOWNLOAD $videos VIDEOS?', message: 'This uses a lot of storage and data. You can stop it at any time; what\'s downloaded stays.', ok: 'DOWNLOAD')) {
+                                if (await confirm(context, title: 'Download $videos videos?', message: 'This uses a lot of storage and data. You can stop it at any time; what\'s downloaded stays.', ok: 'Download')) {
                                   await _run(s, videos: true);
                                 }
                               },
                         icon: const Icon(Icons.video_library_outlined, size: 18),
-                        label: const Text('DOWNLOAD DEMO VIDEOS'),
+                        label: const Text('Download demo videos'),
                       ),
                       OutlinedButton.icon(
                         onPressed: job != null
                             ? null
                             : () async {
-                                if (await confirm(context, title: 'CLEAR VIDEOS?', message: 'Removes the downloaded videos. They still play online.', ok: 'CLEAR')) {
+                                if (await confirm(context, title: 'Clear videos?', message: 'Removes the downloaded videos. They still play online.', ok: 'Clear')) {
                                   await m.clear(images: false);
                                 }
                               },
                         icon: const Icon(Icons.delete_outline, size: 18),
-                        label: const Text('CLEAR VIDEOS'),
+                        label: const Text('Clear videos'),
                       ),
                     ]),
                   ]),

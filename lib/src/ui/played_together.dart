@@ -154,7 +154,7 @@ class _PlayedTogetherState extends State<PlayedTogether> {
     final button = OutlinedButton.icon(
       onPressed: busy || a.needsSignIn ? null : _look,
       icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(d.l.isEmpty ? Icons.search : Icons.refresh, size: 18),
-      label: Text(busy ? (at == null ? 'LOOKING…' : 'MATCH ${at!.$1 + 1} OF ${at!.$2}') : d.l.isEmpty ? 'LOOK FOR MATCHES' : 'CHECK AGAIN'),
+      label: Text(busy ? (at == null ? 'Looking…' : 'Match ${at!.$1 + 1} of ${at!.$2}') : d.l.isEmpty ? 'Look for matches' : 'Check again'),
     );
     if (d.l.isEmpty) {
       return Padding(

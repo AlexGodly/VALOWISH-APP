@@ -18,12 +18,12 @@ class StoreExperienceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('STORE EXPERIENCE'), actions: [
+      appBar: AppBar(title: const Text('Store experience'), actions: [
         IconButton(
           tooltip: 'Back to the defaults',
           icon: const Icon(Icons.restart_alt),
           onPressed: () async {
-            if (await confirm(context, title: 'RESET STORE EXPERIENCE?', message: 'Every switch on this page goes back to its default.', ok: 'RESET')) {
+            if (await confirm(context, title: 'Reset store experience?', message: 'Every switch on this page goes back to its default.', ok: 'Reset')) {
               StorePrefs.instance.resetAll();
             }
           },
@@ -47,9 +47,9 @@ class StoreExperienceScreen extends StatelessWidget {
                 trailing: PremiumSwitch<String>(
                   compact: true,
                   segments: const [
-                    ButtonSegment(value: 'tap', label: Text('TAP')),
-                    ButtonSegment(value: 'scratch', label: Text('SCRATCH')),
-                    ButtonSegment(value: 'off', label: Text('OPEN')),
+                    ButtonSegment(value: 'tap', label: Text('Tap')),
+                    ButtonSegment(value: 'scratch', label: Text('Scratch')),
+                    ButtonSegment(value: 'off', label: Text('Open')),
                   ],
                   selected: {p.revealMode(store)},
                   onSelectionChanged: (v) {

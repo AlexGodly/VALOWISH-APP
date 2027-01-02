@@ -345,7 +345,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
                   const SizedBox(height: 10),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     if (!locked) FadeTransition(opacity: pulse.drive(Tween(begin: 0.35, end: 1.0)), child: Icon(Icons.chevron_right, size: 14, color: glow)),
-                    Text(locked ? 'NEXT' : widget.label, style: VText.m(10, color: VColors.text, spacing: 2)),
+                    Text(locked ? 'Next' : widget.label, style: VText.m(10, color: VColors.text, spacing: 2)),
                     if (!locked) FadeTransition(opacity: pulse.drive(Tween(begin: 0.35, end: 1.0)), child: Icon(Icons.chevron_left, size: 14, color: glow)),
                   ]),
                   if (tierName.isNotEmpty) ...[
@@ -353,7 +353,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(color: glow.withValues(alpha: 0.16), border: Border.all(color: glow.withValues(alpha: 0.7))),
-                      child: Text('${tierName.toUpperCase()} EDITION', style: VText.m(8, color: glow, spacing: 1.6)),
+                      child: Text('${tierName.toUpperCase()} edition', style: VText.m(8, color: glow, spacing: 1.6)),
                     ),
                   ],
                 ]),

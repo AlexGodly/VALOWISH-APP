@@ -270,7 +270,7 @@ class _TokenChip extends StatelessWidget {
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(color: on ? c : VColors.line, borderRadius: BorderRadius.circular(10)),
-                child: Text(on ? 'IN USE' : 'USE', style: VText.b(9, weight: FontWeight.w900, color: on ? VColors.black : VColors.muted)),
+                child: Text(on ? 'In use' : 'Use', style: VText.b(9, weight: FontWeight.w900, color: on ? VColors.black : VColors.muted)),
               ),
             ]),
           ),
@@ -298,15 +298,15 @@ class _WheelReelScreenState extends State<WheelReelScreen> {
         appBar: AppBar(
           toolbarHeight: widget.embedded ? 0 : null,
           backgroundColor: widget.embedded ? Colors.transparent : null,
-          title: const Text('WHEEL & REEL'),
+          title: const Text('Wheel & reel'),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(48),
             child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: PremiumSwitch<String>(
                 segments: const [
-                  ButtonSegment(value: 'wheel', label: Text('WHEEL'), icon: Icon(Icons.album_outlined)),
-                  ButtonSegment(value: 'reel', label: Text('REEL'), icon: Icon(Icons.view_carousel_outlined)),
+                  ButtonSegment(value: 'wheel', label: Text('Wheel'), icon: Icon(Icons.album_outlined)),
+                  ButtonSegment(value: 'reel', label: Text('Reel'), icon: Icon(Icons.view_carousel_outlined)),
                 ],
                 selected: {kind},
                 onSelectionChanged: (v) => setState(() => kind = v.first),
@@ -468,7 +468,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
                   style: FilledButton.styleFrom(backgroundColor: free || book.extraSpins > 0 ? VColors.green : accent, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)))),
                   onPressed: busy ? null : _spin,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(free ? 'FREE DAILY SPIN' : book.extraSpins > 0 ? 'USE A FREE SPIN (${book.extraSpins} LEFT)' : 'SPIN  ', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
+                    Text(free ? 'Free daily spin' : book.extraSpins > 0 ? 'Use a free spin (${book.extraSpins} left)' : 'Spin  ', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
                     if (!free && book.extraSpins == 0) const CoinAmount(kWheelSpinCost, size: 16, color: VColors.black),
                   ]),
                 ),
@@ -476,7 +476,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
             ),
           ),
           const SizedBox(height: 22),
-          Text('PRIZES', style: VText.m(11)),
+          Text('Prizes', style: VText.m(11)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [for (final p in kSpinPrizes) _PrizeRow(prize: p, width: width >= 700 ? 320 : width - 32)]),
           const SizedBox(height: 10),
@@ -559,7 +559,7 @@ void showPrizeInfo(BuildContext context, SpinPrize p) {
         const SizedBox(height: 12),
         Text('${p.rarity} · ${pct >= 1 ? pct.toStringAsFixed(1) : pct >= 0.1 ? pct.toStringAsFixed(2) : pct.toStringAsFixed(3)}% a spin', style: VText.b(12, weight: FontWeight.w800, color: Color(p.color))),
       ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('GOT IT'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Got it'))],
     ),
   );
 }
@@ -657,7 +657,7 @@ class _PrizeReveal extends StatelessWidget {
                 child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('COLLECT'),
+                  child: const Text('Collect'),
                 ),
               ),
             ]),

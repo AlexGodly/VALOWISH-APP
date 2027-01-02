@@ -57,9 +57,9 @@ class _FriendsSellingState extends State<FriendsSelling> {
                     page = 0;
                   }),
                   icon: Icon(down ? Icons.arrow_downward : Icons.arrow_upward, size: 17),
-                  label: Text(down ? 'HIGHEST PRICE' : 'LOWEST PRICE'),
+                  label: Text(down ? 'Highest price' : 'Lowest price'),
                 )),
-      if (m == null && widget.failed) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: widget.again, child: const Text('TRY AGAIN'))),
+      if (m == null && widget.failed) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: widget.again, child: const Text('TRY again'))),
       if (shown.isNotEmpty)
         ProfileRows([
           for (final x in shown)
@@ -79,7 +79,7 @@ class _FriendsSellingState extends State<FriendsSelling> {
                   onPressed: () async {
                     if (await buyListing(context, s, x)) widget.again();
                   },
-                  child: const Text('BUY'),
+                  child: const Text('Buy'),
                 ),
               ),
             ]),
@@ -99,7 +99,7 @@ class _FriendsSellingState extends State<FriendsSelling> {
         child: OutlinedButton.icon(
           onPressed: () => searchMarket(context, widget.item),
           icon: const Icon(Icons.search, size: 19),
-          label: Text(others > 0 ? 'SEARCH THE MARKET, ${fmt(others)} MORE FOR SALE' : 'SEARCH THE PLAYER MARKET'),
+          label: Text(others > 0 ? 'Search the market, ${fmt(others)} more for sale' : 'Search the player market'),
         ),
       ),
     ]);

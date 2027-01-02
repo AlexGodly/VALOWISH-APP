@@ -92,11 +92,11 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
     if (choice == 'new') return openCrosshairEditor(context, name: 'New crosshair', code: '0');
     final clip = (await Clipboard.getData('text/plain'))?.text ?? '';
     if (!mounted) return;
-    final t = await askText(context, title: 'ADD BY CODE', initial: Crosshair.isCode(clip) ? clip.trim() : '', hint: '0;P;c;5;h;0;0l;4;0o;2;0a;1;0f;0;1b;0');
+    final t = await askText(context, title: 'Add by code', initial: Crosshair.isCode(clip) ? clip.trim() : '', hint: '0;P;c;5;h;0;0l;4;0o;2;0a;1;0f;0;1b;0');
     if (t == null || !mounted) return;
     final x = Crosshair.tryParse(t);
     if (x == null) return toast(context, 'That isn\'t a VALORANT crosshair code');
-    final n = await askText(context, title: 'NAME IT', initial: 'My crosshair');
+    final n = await askText(context, title: 'Name it', initial: 'My crosshair');
     if (n == null || !mounted) return;
     CrosshairLibrary(AppScope.of(context).data).add(n, x.code);
     setState(() => tab = 'bookmark');
@@ -114,7 +114,7 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('LIBRARY SETTINGS', style: VText.d(22, weight: FontWeight.w900)),
+              Text('Library settings', style: VText.d(22, weight: FontWeight.w900)),
               const SizedBox(height: 10),
               RadioListTile<bool>(
                 contentPadding: EdgeInsets.zero,
@@ -156,7 +156,7 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('SORT & FILTER', style: VText.d(22, weight: FontWeight.w900)),
+              Text('Sort & filter', style: VText.d(22, weight: FontWeight.w900)),
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final (k, l) in [('default', 'Default'), ('name', 'Name: A to Z'), if (tab == 'bookmark') ('recent', 'Recently added'), if (tab == 'pro') ('team', 'Team')])
@@ -164,9 +164,9 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
               ]),
               const SizedBox(height: 16),
               Row(children: [
-                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context, 'default'), child: const Text('RESET'))),
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context, 'default'), child: const Text('Reset'))),
                 const SizedBox(width: 10),
-                Expanded(child: FilledButton(onPressed: () => Navigator.pop(context, pick), child: const Text('APPLY'))),
+                Expanded(child: FilledButton(onPressed: () => Navigator.pop(context, pick), child: const Text('Apply'))),
               ]),
             ]),
           ),
@@ -229,21 +229,21 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
         );
         return Scaffold(
           appBar: widget.embedded ? null : AppBar(
-            title: Text(widget.pick ? 'PICK A CROSSHAIR' : 'CROSSHAIRS'),
+            title: Text(widget.pick ? 'Pick a crosshair' : 'Crosshairs'),
             actions: [
               IconButton(tooltip: 'Library settings', icon: const Icon(Icons.settings_outlined), onPressed: _settingsSheet),
             ],
           ),
           floatingActionButton: selecting || widget.pick
               ? null
-              : FloatingActionButton.extended(onPressed: _addSheet, icon: const Icon(Icons.add), label: const Text('ADD CROSSHAIR')),
+              : FloatingActionButton.extended(onPressed: _addSheet, icon: const Icon(Icons.add), label: const Text('Add crosshair')),
           bottomNavigationBar: !selecting
               ? null
               : SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                     child: Row(children: [
-                      Text('${chosen.length} SELECTED', style: VText.m(10)),
+                      Text('${chosen.length} selected', style: VText.m(10)),
                       const Spacer(),
                       IconButton(
                         tooltip: tab == 'bookmark' ? 'Remove from library' : 'Save to library',
@@ -305,9 +305,9 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
                         selected.clear();
                       }),
                       icon: Icon(selecting ? Icons.close : Icons.check_circle_outline, size: 18),
-                      label: Text(selecting ? 'DONE' : 'SELECT'),
+                      label: Text(selecting ? 'Done' : 'Select'),
                     ),
-                  if (selecting) TextButton(onPressed: () => setState(() => selected.addAll(entries.map((e) => e.key))), child: const Text('ALL')),
+                  if (selecting) TextButton(onPressed: () => setState(() => selected.addAll(entries.map((e) => e.key))), child: const Text('All')),
                   const Spacer(),
                   PremiumSwitch<bool>(
                     segments: const [ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18)), ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18))],
@@ -356,14 +356,14 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Container(width: 84, height: 84, decoration: BoxDecoration(color: VColors.red.withValues(alpha: 0.15), shape: BoxShape.circle), child: const Icon(Icons.bookmark, size: 40, color: VColors.red)),
           const SizedBox(height: 14),
-          Text(query.isNotEmpty ? 'NOTHING MATCHES "${query.toUpperCase()}"' : 'NO SAVED CROSSHAIRS YET', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900)),
+          Text(query.isNotEmpty ? 'Nothing matches "${query.toUpperCase()}"' : 'No saved crosshairs yet', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900)),
           const SizedBox(height: 6),
           if (query.isEmpty) ...[
             const Muted('Save any crosshair with its bookmark, add one by code, or make your own. Crosshairs in your game are added here when you open In-game settings.', size: 12),
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-              FilledButton.icon(onPressed: _addSheet, icon: const Icon(Icons.add), label: const Text('ADD CROSSHAIR')),
-              OutlinedButton.icon(onPressed: () => setState(() => tab = 'pro'), icon: const Icon(Icons.military_tech_outlined), label: const Text('BROWSE PRO')),
+              FilledButton.icon(onPressed: _addSheet, icon: const Icon(Icons.add), label: const Text('Add crosshair')),
+              OutlinedButton.icon(onPressed: () => setState(() => tab = 'pro'), icon: const Icon(Icons.military_tech_outlined), label: const Text('Browse pro')),
             ]),
           ],
         ]),

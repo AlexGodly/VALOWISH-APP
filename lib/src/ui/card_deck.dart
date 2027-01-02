@@ -306,7 +306,7 @@ class DeckBar extends StatelessWidget {
           ActionChip(
             visualDensity: VisualDensity.compact,
             avatar: const Icon(Icons.clear_all, size: 16),
-            label: const Text('CLEAR'),
+            label: const Text('Clear'),
             onPressed: () {
               f.clear();
               onChanged();
@@ -379,10 +379,10 @@ class DeckBar extends StatelessWidget {
                 border: const Border(bottom: BorderSide(color: VColors.line)),
               ),
               child: Row(children: [
-                Expanded(child: Text('FILTERS', style: VText.d(26, weight: FontWeight.w900))),
-                if (f.active > 0) TextButton(onPressed: () => upd(f.clear), child: const Text('CLEAR ALL')),
+                Expanded(child: Text('Filters', style: VText.d(26, weight: FontWeight.w900))),
+                if (f.active > 0) TextButton(onPressed: () => upd(f.clear), child: const Text('Clear all')),
                 const SizedBox(width: 6),
-                FilledButton(onPressed: () => Navigator.pop(c), child: const Text('DONE')),
+                FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done')),
               ]),
             ),
             Expanded(
@@ -453,9 +453,9 @@ class DeckViews extends StatelessWidget {
         color: VColors.gold,
         compact: true,
         segments: const [
-          ButtonSegment(value: 'scroll', icon: Icon(Icons.grid_view, size: 16), label: Text('SCROLL')),
-          ButtonSegment(value: 'pages', icon: Icon(Icons.auto_awesome_mosaic_outlined, size: 16), label: Text('PAGES')),
-          ButtonSegment(value: 'book', icon: Icon(Icons.menu_book, size: 16), label: Text('BOOK')),
+          ButtonSegment(value: 'scroll', icon: Icon(Icons.grid_view, size: 16), label: Text('Scroll')),
+          ButtonSegment(value: 'pages', icon: Icon(Icons.auto_awesome_mosaic_outlined, size: 16), label: Text('Pages')),
+          ButtonSegment(value: 'book', icon: Icon(Icons.menu_book, size: 16), label: Text('Book')),
         ],
         selected: {view},
         onSelectionChanged: (v) => onView(v.first),
@@ -499,7 +499,7 @@ class CoinField extends StatelessWidget {
       const SizedBox(height: 8),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final x in const [1000, 5000, 10000, 50000]) ActionChip(visualDensity: VisualDensity.compact, label: Text('+${fmt(x)}'), onPressed: max != null && max! < x ? null : () => put(n + x)),
-        if (max != null && max! > 0) ActionChip(visualDensity: VisualDensity.compact, label: const Text('HALF'), onPressed: () => put(max! ~/ 2)),
+        if (max != null && max! > 0) ActionChip(visualDensity: VisualDensity.compact, label: const Text('Half'), onPressed: () => put(max! ~/ 2)),
       ]),
     ]);
   }

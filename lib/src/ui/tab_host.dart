@@ -82,7 +82,7 @@ class _CustomTabPageState extends State<CustomTabPage> {
             const SizedBox(height: 6),
             const Muted('This tab is empty. Add any tab of VALOWISH to it.'),
             const SizedBox(height: 14),
-            FilledButton.icon(onPressed: () => addTabsTo(context, widget.page), icon: const Icon(Icons.add), label: const Text('ADD TABS')),
+            FilledButton.icon(onPressed: () => addTabsTo(context, widget.page), icon: const Icon(Icons.add), label: const Text('Add tabs')),
           ]),
         ),
       );

@@ -67,7 +67,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
     }
     final body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 60), children: [
       if (!widget.embedded) ...[
-        Text('GLOSSARY', style: VText.d(30, weight: FontWeight.w900)),
+        Text('Glossary', style: VText.d(30, weight: FontWeight.w900)),
         const Muted('The words VALORANT players use, in plain English.'),
         const SizedBox(height: 10),
       ],
@@ -102,14 +102,14 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
         TextButton.icon(
           onPressed: () => setState(() => az = !az),
           icon: Icon(az ? Icons.sort_by_alpha : Icons.category_outlined, size: 16),
-          label: Text(az ? 'A–Z' : 'BY TOPIC'),
+          label: Text(az ? 'A–Z' : 'By topic'),
         ),
       ]),
       if (list.isEmpty)
-        const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Muted('No term matches. Try another word.'))),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: EmptyPlate('No term matches. Try another word.'))),
       ...children,
     ]);
-    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('GLOSSARY')), body: body);
+    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('Glossary')), body: body);
   }
 }
 
@@ -178,7 +178,7 @@ class GlossaryTermPage extends StatelessWidget {
           ]),
         ),
         if (related.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('RELATED', style: VText.m(11))),
+          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('Related', style: VText.m(11))),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final t in related)
               ActionChip(
@@ -189,7 +189,7 @@ class GlossaryTermPage extends StatelessWidget {
           ]),
         ],
         if (sameTopic.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('MORE IN ${term.category.toUpperCase()}', style: VText.m(11))),
+          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('More in ${term.category.toUpperCase()}', style: VText.m(11))),
           for (final t in sameTopic.take(6)) _TermCard(term: t),
         ],
       ]),

@@ -168,12 +168,12 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
             toast(context, 'Copied');
           },
           icon: const Icon(Icons.copy, size: 18),
-          label: const Text('COPY'),
+          label: const Text('Copy'),
         ),
         const SizedBox(height: 14),
       ],
       Row(children: [
-        Text('PLAYERS', style: VText.m(10)),
+        Text('Players', style: VText.m(10)),
         const SizedBox(width: 10),
         Expanded(
           child: PremiumSwitch<int>(
@@ -188,8 +188,8 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
       const SizedBox(height: 16),
       Row(children: [
         Expanded(child: Text('AGENT POOL · ${pool.length} of ${all.length}', style: VText.d(18, weight: FontWeight.w900))),
-        TextButton(onPressed: () => _toggle(all.map((a) => a.id), true), child: const Text('ALL')),
-        TextButton(onPressed: () => _toggle(all.map((a) => a.id), false), child: const Text('NONE')),
+        TextButton(onPressed: () => _toggle(all.map((a) => a.id), true), child: const Text('All')),
+        TextButton(onPressed: () => _toggle(all.map((a) => a.id), false), child: const Text('None')),
       ]),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final r in roles)
@@ -274,7 +274,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
             bottom: 18,
             right: 200,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('YOUR AGENT', style: VText.m(10, color: VColors.white70)),
+              Text('Your agent', style: VText.m(10, color: VColors.white70)),
               FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(a.name.toUpperCase(), style: VText.d(52, weight: FontWeight.w900))),
               Row(children: [
                 if (a.roleIcon.isNotEmpty) SizedBox(width: 18, height: 18, child: webImage(a.roleIcon)),
@@ -309,7 +309,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
                       right: 6,
                       bottom: 6,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('PLAYER ${i + 1}', style: VText.m(8, color: VColors.white70)),
+                        Text('Player ${i + 1}', style: VText.m(8, color: VColors.white70)),
                         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(a.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
                       ]),
                     ),
@@ -391,7 +391,7 @@ class _RandomMapTabState extends State<RandomMapTab> {
                 bottom: 16,
                 right: 18,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('YOUR MAP · ${mapKind(pick!).toUpperCase()}', style: VText.m(10, color: VColors.white70)),
+                  Text('Your map · ${mapKind(pick!).toUpperCase()}', style: VText.m(10, color: VColors.white70)),
                   Text(pick!.name.toUpperCase(), style: VText.d(48, weight: FontWeight.w900)),
                   if (pick!.sites.isNotEmpty) Text(pick!.sites, style: VText.b(12, color: VColors.text, weight: FontWeight.w700)),
                 ]),
@@ -400,7 +400,7 @@ class _RandomMapTabState extends State<RandomMapTab> {
           ),
         ),
         const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: () => openPlan(context, map: pick!.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('PLAN A STRAT')),
+        OutlinedButton.icon(onPressed: () => openPlan(context, map: pick!.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('Plan a strat')),
         const SizedBox(height: 14),
       ],
       _rollButton(pick == null ? 'ROLL A MAP' : 'ROLL AGAIN', pool.isEmpty
@@ -412,8 +412,8 @@ class _RandomMapTabState extends State<RandomMapTab> {
       const SizedBox(height: 16),
       Row(children: [
         Expanded(child: Text('MAP POOL · ${pool.length} of ${maps.length}', style: VText.d(18, weight: FontWeight.w900))),
-        TextButton(onPressed: () => _toggle(maps.map((m) => m.id), true), child: const Text('ALL')),
-        TextButton(onPressed: () => _toggle(maps.map((m) => m.id), false), child: const Text('NONE')),
+        TextButton(onPressed: () => _toggle(maps.map((m) => m.id), true), child: const Text('All')),
+        TextButton(onPressed: () => _toggle(maps.map((m) => m.id), false), child: const Text('None')),
       ]),
       for (final k in kinds)
         if (maps.any((m) => mapKind(m) == k)) ...[
@@ -423,7 +423,7 @@ class _RandomMapTabState extends State<RandomMapTab> {
             Builder(builder: (context) {
               final ids = maps.where((m) => mapKind(m) == k).map((m) => m.id).toList();
               final allOn = ids.every((id) => !off.contains(id));
-              return TextButton(onPressed: () => _toggle(ids, !allOn), child: Text(allOn ? 'REMOVE ALL' : 'ADD ALL'));
+              return TextButton(onPressed: () => _toggle(ids, !allOn), child: Text(allOn ? 'Remove all' : 'Add all'));
             }),
           ]),
           LayoutBuilder(builder: (context, box) {
@@ -587,8 +587,8 @@ class _RandomLoadoutTabState extends State<RandomLoadoutTab> {
                   Icon(b.shield == 0 ? Icons.shield_outlined : Icons.shield, size: 40, color: b.shield == 1000 ? VColors.gold : b.shield == 400 ? VColors.text : VColors.muted),
                   const SizedBox(width: 10),
                   Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('SHIELD', style: VText.m(9)),
-                    Text(b.shield == 1000 ? 'HEAVY' : b.shield == 400 ? 'LIGHT' : 'NONE', style: VText.d(22, weight: FontWeight.w900)),
+                    Text('Shield', style: VText.m(9)),
+                    Text(b.shield == 1000 ? 'Heavy' : b.shield == 400 ? 'Light' : 'None', style: VText.d(22, weight: FontWeight.w900)),
                     if (b.shield > 0) Text('${fmt(b.shield)} credits', style: VText.b(12, color: VColors.gold, weight: FontWeight.w700)),
                   ]),
                 ]),
@@ -597,17 +597,17 @@ class _RandomLoadoutTabState extends State<RandomLoadoutTab> {
           ),
         ]),
         const SizedBox(height: 8),
-        Text('TOTAL ${fmt(total)} OF ${fmt(budget)} CREDITS', style: VText.m(11, color: VColors.gold)),
+        Text('Total ${fmt(total)} of ${fmt(budget)} credits', style: VText.m(11, color: VColors.gold)),
         const SizedBox(height: 14),
       ],
-      Text('CREDITS · ${fmt(budget)}', style: VText.m(10)),
+      Text('Credits · ${fmt(budget)}', style: VText.m(10)),
       Slider(value: budget.toDouble(), min: 0, max: 9000, divisions: 90, label: fmt(budget), onChanged: (v) => setState(() => budget = (v / 100).round() * 100)),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (v, l) in const [(800, 'Pistol round'), (2400, 'Eco'), (3900, 'Full buy'), (9000, 'Anything')])
           PremiumChip(label: Text(l), selected: budget == v, showCheckmark: false, onSelected: (_) => setState(() => budget = v)),
       ]),
       const SizedBox(height: 10),
-      Text('GUN TYPES', style: VText.m(10)),
+      Text('Gun types', style: VText.m(10)),
       const SizedBox(height: 4),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final t in const ['Sidearm', 'SMG', 'Shotgun', 'Rifle', 'Sniper', 'Heavy'])
@@ -667,7 +667,7 @@ class _RandomLoadoutTabState extends State<RandomLoadoutTab> {
               toast(context, 'Copied');
             },
             icon: const Icon(Icons.copy, size: 18),
-            label: const Text('COPY THE LIST'),
+            label: const Text('Copy the list'),
           ),
           const SizedBox(height: 4),
           Muted('${skins.length} guns rolled. Equip them in My Gear.', size: 11),

@@ -210,7 +210,7 @@ class _AddChip extends StatelessWidget {
         style: OutlinedButton.styleFrom(foregroundColor: VColors.text, side: const BorderSide(color: VColors.red), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomLeft: Radius.circular(10))), padding: const EdgeInsets.symmetric(horizontal: 13)),
         onPressed: () => riotSignIn(context, newAccount: true),
         icon: const VIcon(VGlyph.riot, size: 18, color: VColors.red, active: true),
-        label: FittedBox(fit: BoxFit.scaleDown, child: Text(narrow ? 'ADD RIOT' : 'ADD RIOT ACCOUNT', maxLines: 1, style: VText.d(16, weight: FontWeight.w900))),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(narrow ? 'Add Riot' : 'Add Riot account', maxLines: 1, style: VText.d(16, weight: FontWeight.w900))),
       ),
     );
   }
@@ -306,13 +306,13 @@ Future<void> showProfileSwitcher(BuildContext context) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('RIOT ACCOUNTS', style: VText.d(22, weight: FontWeight.w900)),
+            Text('Riot accounts', style: VText.d(22, weight: FontWeight.w900)),
             const SizedBox(height: 8),
             if (kIsWeb && s.cloud.user != null) const RiotLinkBar(),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
                 for (final e in profiles) row(e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}'),
-                if (profiles.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Muted('No Riot account yet.')),
+                if (profiles.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: EmptyPlate('No Riot account yet.')),
               ]),
             ),
             const SizedBox(height: 6),
@@ -379,8 +379,8 @@ Future<void> showAccountOrder(BuildContext context) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('ACCOUNT ORDER', style: VText.d(26, weight: FontWeight.w900)),
-            Text('DRAG TO REORDER · THE SWITCHER, SWIPES AND EVERY DEVICE FOLLOW THIS ORDER', style: VText.m(10)),
+            Text('Account order', style: VText.d(26, weight: FontWeight.w900)),
+            Text('Drag to reorder · the switcher, swipes and every device follow this order', style: VText.m(10)),
             const SizedBox(height: 12),
             Flexible(
               child: ReorderableListView(
@@ -449,7 +449,7 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('COPY BETWEEN ACCOUNTS')),
+      appBar: AppBar(title: const Text('Copy between accounts')),
       body: Live(builder: (context, s) {
         final d = s.data;
         final options = <(String, String)>[for (final e in orderedRiotProfiles(s)) (e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}')];
@@ -470,7 +470,7 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
           const SizedBox(height: 10),
           pick('TO', to!, (v) => to = v),
           const SizedBox(height: 16),
-          Text('WHAT TO COPY', style: VText.m(11)),
+          Text('What to copy', style: VText.m(11)),
           for (final p in _parts)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -492,25 +492,25 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
                 ? null
                 : () async {
                     final target = options.firstWhere((o) => o.$1 == to).$2;
-                    if (replace && !await confirm(context, title: 'REPLACE IN $target?', ok: 'REPLACE',
+                    if (replace && !await confirm(context, title: 'Replace in $target?', ok: 'Replace',
                         message: 'The selected lists in $target are replaced by the ones from ${options.firstWhere((o) => o.$1 == from).$2}.')) {
                       return;
                     }
                     final n = d.copyBetween(from!, to!, parts, replace: replace);
                     if (context.mounted) toast(context, replace ? 'Copied to $target' : 'Added $n item${n == 1 ? '' : 's'} to $target');
                   },
-            child: Text(from == to ? 'PICK TWO DIFFERENT ACCOUNTS' : 'COPY'),
+            child: Text(from == to ? 'Pick two different accounts' : 'Copy'),
           ),
           if (d.isRiotProfile) ...[
             const SizedBox(height: 28),
             OutlinedButton(
               onPressed: () async {
-                if (await confirm(context, title: 'DELETE ${d.profileName.toUpperCase()} PROFILE?', ok: 'DELETE',
+                if (await confirm(context, title: 'Delete ${d.profileName.toUpperCase()} profile?', ok: 'Delete',
                     message: 'Deletes this Riot profile\'s lists, rules and purchases from VALOWISH on every device. Your Riot account itself is not touched.')) {
                   d.deleteRiotProfile(d.profileId);
                 }
               },
-              child: Text('DELETE THE ${d.profileName.toUpperCase()} PROFILE', style: VText.d(14, color: VColors.red, weight: FontWeight.w700)),
+              child: Text('Delete the ${d.profileName.toUpperCase()} profile', style: VText.d(14, color: VColors.red, weight: FontWeight.w700)),
             ),
           ],
         ]);
@@ -539,8 +539,8 @@ class RiotNeeded extends StatelessWidget {
         Muted(none ? '$why You are using VALOWISH without a Riot account: your lists, collection and plans work, and Riot pages open once you add one.' : '$why Switch to a signed-in Riot profile to see it.'),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.icon(onPressed: () => riotSignIn(context, newAccount: true), icon: const Icon(Icons.person_add_alt_1, size: 18), label: const Text('ADD A RIOT ACCOUNT')),
-          if (!none) OutlinedButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH ACCOUNT')),
+          FilledButton.icon(onPressed: () => riotSignIn(context, newAccount: true), icon: const Icon(Icons.person_add_alt_1, size: 18), label: const Text('Add a Riot account')),
+          if (!none) OutlinedButton(onPressed: () => showProfileSwitcher(context), child: const Text('Switch account')),
         ]),
       ]),
     );

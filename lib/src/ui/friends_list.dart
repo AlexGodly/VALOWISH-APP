@@ -25,7 +25,7 @@ import 'widgets.dart';
 /// Blocks someone after asking. True when they are blocked now.
 Future<bool> blockPerson(BuildContext context, String u) async {
   final n = nameOf(u);
-  if (!await confirm(context, title: 'BLOCK ${n.toUpperCase()}?', message: 'You stop being friends. They can\'t open your profile or send you requests, gifts, trades or invites, and you don\'t see each other in search, matches, the market and leaderboards. They aren\'t told, and you can unblock them any time.', ok: 'BLOCK', danger: true)) return false;
+  if (!await confirm(context, title: 'Block ${n.toUpperCase()}?', message: 'You stop being friends. They can\'t open your profile or send you requests, gifts, trades or invites, and you don\'t see each other in search, matches, the market and leaderboards. They aren\'t told, and you can unblock them any time.', ok: 'Block', danger: true)) return false;
   try {
     final r = await VwFriends.instance.block(u, true);
     if (context.mounted) toast(context, r == 'ok' ? '$n is blocked' : r == 'limit' ? 'You can block up to 500 people. Unblock some first.' : 'Log in to your VALOWISH account first.');
@@ -83,7 +83,7 @@ class _FriendRowState extends State<FriendRow> {
       if (!working && mate && (kind == 'friends' || kind == 'search')) Padding(padding: const EdgeInsets.only(right: 4), child: AskToJoin(u, small: true)),
       if (working) const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
       if (!working && kind == 'incoming') ...[
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _act(() => vf.answer(u, true).then((_) => null)), child: const Text('ACCEPT')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _act(() => vf.answer(u, true).then((_) => null)), child: const Text('Accept')),
         act(Icons.close, 'Deny', () => _act(() => vf.answer(u, false).then((_) => null))),
       ],
       if (!working && kind == 'sent') act(Icons.close, 'Cancel request', () => _act(() => vf.remove(u).then((_) => null))),
@@ -92,7 +92,7 @@ class _FriendRowState extends State<FriendRow> {
           icon: const Icon(Icons.more_vert, color: VColors.muted),
           onSelected: (v) async {
             if (v == 'open') openPerson(context, u);
-            if (v == 'remove' && await confirm(context, title: 'REMOVE $name?', message: 'You stop being VALOWISH friends. You can send a new request any time.', ok: 'REMOVE', danger: true)) {
+            if (v == 'remove' && await confirm(context, title: 'Remove $name?', message: 'You stop being VALOWISH friends. You can send a new request any time.', ok: 'Remove', danger: true)) {
               await _act(() => vf.remove(u).then((_) => null));
             }
             if (v == 'block' && context.mounted) await blockPerson(context, u);
@@ -104,16 +104,16 @@ class _FriendRowState extends State<FriendRow> {
           ],
         ),
       if (!working && kind == 'blocked')
-        OutlinedButton(onPressed: () => _act(() => vf.block(u, false).then((_) => null)), child: const Text('UNBLOCK')),
+        OutlinedButton(onPressed: () => _act(() => vf.block(u, false).then((_) => null)), child: const Text('Unblock')),
       if (!working && kind == 'search' && vf.signedIn && u != s.cloud.username.toLowerCase())
         if (vf.isFriend(u))
           const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: TagChip('FRIENDS', color: VColors.green))
         else if (vf.isSent(u))
           const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: TagChip('SENT', color: VColors.gold))
         else if (vf.isIncoming(u))
-          FilledButton(onPressed: () => _act(() => vf.answer(u, true).then((_) => null)), child: const Text('ACCEPT'))
+          FilledButton(onPressed: () => _act(() => vf.answer(u, true).then((_) => null)), child: const Text('Accept'))
         else
-          FilledButton.icon(onPressed: () => _act(() => vf.send(u)), icon: const Icon(Icons.person_add_alt_1, size: 16), label: const Text('ADD')),
+          FilledButton.icon(onPressed: () => _act(() => vf.send(u)), icon: const Icon(Icons.person_add_alt_1, size: 16), label: const Text('Add')),
     ];
     final line = [
       if (name != u) '@$u',
@@ -319,7 +319,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
               if (results!.isEmpty) Muted('Nobody found for "$q".', size: 13),
               for (final r in results!) FriendRow(r, 'search', key: ValueKey('r${r['username']}')),
               if (RegExp(r'^[a-z0-9_.]{3,20}$').hasMatch(q) && !results!.any((r) => r['username'] == q) && !vf.isFriend(q) && !vf.isSent(q))
-                Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _send(q), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('SEND A REQUEST TO @$q'))),
+                Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _send(q), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('Send a request to @$q'))),
             ],
             const SizedBox(height: 14),
             CutTabs(
@@ -352,7 +352,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
             for (final m in shown) FriendRow(m, tab, key: ValueKey('$tab${m['username']}')),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(onPressed: vf.loading ? null : () => vf.load(force: true), icon: const Icon(Icons.refresh, size: 16), label: const Text('REFRESH')),
+              child: TextButton.icon(onPressed: vf.loading ? null : () => vf.load(force: true), icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh')),
             ),
           ]);
         },
@@ -401,7 +401,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
             DeckTitle('RESULTS', icon: Icons.person_search, color: VColors.gold, sub: results!.isEmpty ? 'Nobody found for "$q"' : '${results!.length} found'),
             if (results!.isNotEmpty) _cards(results!, 'search'),
             if (RegExp(r'^[a-z0-9_.]{3,20}$').hasMatch(q) && !results!.any((r) => r['username'] == q) && !vf.isFriend(q) && !vf.isSent(q))
-              Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _send(q), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('SEND A REQUEST TO @$q'))),
+              Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _send(q), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('Send a request to @$q'))),
             const SizedBox(height: 22),
           ],
           DeckTitle('FRIENDS', icon: Icons.group_outlined, color: VColors.red, sub: '${vf.friends.length} friend${vf.friends.length == 1 ? '' : 's'}${Online.instance.onlineNow == 0 ? '' : ', ${Online.instance.onlineNow} online'}'),
@@ -437,7 +437,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
           if (vf.blocked.isNotEmpty) side('Blocked', Icons.block, VColors.muted, vf.blocked, 'blocked', ''),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(onPressed: vf.loading ? null : () => vf.load(force: true), icon: const Icon(Icons.refresh, size: 16), label: const Text('REFRESH')),
+            child: TextButton.icon(onPressed: vf.loading ? null : () => vf.load(force: true), icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh')),
           ),
         ]),
       ),

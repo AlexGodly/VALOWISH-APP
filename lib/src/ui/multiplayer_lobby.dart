@@ -101,7 +101,7 @@ class _LobbyStage extends StatelessWidget {
                       onSelected: (v) async {
                         if (v == 'profile') openPerson(context, p.name);
                         if (v == 'crown') mp.crown(p.name);
-                        if (v == 'kick' && await confirm(context, title: 'REMOVE ${nameOf(p.name)}?', message: 'They leave your party. You can invite them again.', ok: 'REMOVE', danger: true)) mp.kick(p.name);
+                        if (v == 'kick' && await confirm(context, title: 'Remove ${nameOf(p.name)}?', message: 'They leave your party. You can invite them again.', ok: 'Remove', danger: true)) mp.kick(p.name);
                       },
                       itemBuilder: (_) => const [
                         PopupMenuItem(value: 'profile', child: Text('Open profile')),
@@ -360,7 +360,7 @@ class _HowTo extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: const Color(0xCC111922), border: Border.all(color: Colors.white12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(any ? 'ANY GAME' : mp.gameName.toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: Colors.white)),
+        Text(any ? 'Any game' : mp.gameName.toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: Colors.white)),
         const SizedBox(height: 4),
         Text(any ? 'Whatever the others are waiting for. If nobody is, you get ${mp.gameName}.' : c!.sub, style: VText.b(13, color: Colors.white70)),
         line('How to win', switch (mp.format) { 'teams' => 'Two teams. The team with the better average wins.', 'coop' => 'Your party plays together. Beat the bots\' average.', _ => any ? 'The best score wins.' : _rule(mp.game) }),
@@ -418,7 +418,7 @@ class _Go extends StatelessWidget {
     switch (mp.mode) {
       case 'players':
         return LobbyButton(
-          label: 'FIND MATCH',
+          label: 'Find match',
           sub: waiting > 0 ? wait : short > 0 ? need() : mp.anyFee > 0 ? 'Any entry up to ${fmt(mp.anyFee)} WishCoins, taken when it starts' : mp.fee == 0 ? 'Free entry' : '${fmt(mp.fee)} WishCoins each, taken when it starts',
           onTap: waiting > 0 || short > 0
               ? null
@@ -435,7 +435,7 @@ class _Go extends StatelessWidget {
         );
       case 'bots':
         return LobbyButton(
-          label: 'START',
+          label: 'Start',
           sub: waiting > 0 ? wait : short > 0 ? need() : '${mp.entry == 0 ? 'Free entry' : '${fmt(mp.entry)} WishCoins'}, ${fmt(mp.potOf(math.max(1, mp.inRoom ? mp.people.length : 1)))} for the winner',
           onTap: waiting > 0 || short > 0 || mp.bots.isEmpty
               ? null
@@ -454,7 +454,7 @@ class _Go extends StatelessWidget {
         final n = mp.players.length;
         if (!mp.inRoom || n < 2) {
           return LobbyButton(
-            label: 'INVITE FRIENDS',
+            label: 'Invite friends',
             sub: mp.inRoom ? 'You need at least 2 players' : 'Your party stays together between games',
             onTap: () {
               hit();
@@ -463,7 +463,7 @@ class _Go extends StatelessWidget {
           );
         }
         return LobbyButton(
-          label: 'START',
+          label: 'Start',
           sub: waiting > 0 ? wait : short > 0 ? need() : mp.entry == 0 ? 'Free entry' : '${fmt(mp.entry)} WishCoins each, ${fmt(mp.entry * mp.people.length)} for the winner',
           onTap: waiting > 0 || short > 0
               ? null

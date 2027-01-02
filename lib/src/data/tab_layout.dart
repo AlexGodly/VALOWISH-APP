@@ -245,11 +245,11 @@ class TabLayout {
       TabInfo('play', 'Minigames', Icons.videogame_asset_outlined),
       TabInfo('shop', 'Shop', Icons.storefront),
       TabInfo('gamble', 'Gambling', Icons.casino_outlined),
-      TabInfo('spins', 'Wheel and reel', Icons.album_outlined),
+      TabInfo('spins', 'Wheel', Icons.album_outlined),
       TabInfo('multi', 'Multiplayer', Icons.groups),
       TabInfo('cards', 'My cards', Icons.style_outlined),
       TabInfo('market', 'Market', Icons.sell_outlined),
-      TabInfo('boards', 'Leaderboards', Icons.leaderboard_outlined),
+      TabInfo('boards', 'Boards', Icons.leaderboard_outlined),
       TabInfo('earn', 'Earn', Icons.savings_outlined),
     ],
   };

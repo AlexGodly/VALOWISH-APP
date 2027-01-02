@@ -292,7 +292,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
   }
 
   Future<void> _saveLoadout(AppScope s, {bool open = false}) async {
-    final name = await askText(context, title: 'SAVE AS LOADOUT', initial: collection.isNotEmpty ? collection : widget.mix ? 'Random mix' : 'Random loadout');
+    final name = await askText(context, title: 'Save as loadout', initial: collection.isNotEmpty ? collection : widget.mix ? 'Random mix' : 'Random loadout');
     if (name == null || name.trim().isEmpty) return;
     final l = {'id': uid(), 'name': name.trim(), 'items': {...items}};
     s.data.setRecords('loadouts', [...s.data.records('loadouts'), l], 'Loadout created');
@@ -309,11 +309,11 @@ class _GearRandomizerState extends State<GearRandomizer> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: const Text('SAVE RANDOM MIX'),
+          title: const Text('Save random mix'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             TextField(controller: ctl, autofocus: true, decoration: const InputDecoration(labelText: 'Name')),
             const SizedBox(height: 12),
-            Text('SAVE TO', style: VText.m(10)),
+            Text('Save to', style: VText.m(10)),
             for (final o in const [('both', 'My Gear presets and Loadouts'), ('presets', 'My Gear presets only'), ('loadouts', 'Loadouts only')])
               RadioListTile<String>(
                 dense: true,
@@ -325,8 +325,8 @@ class _GearRandomizerState extends State<GearRandomizer> {
               ),
           ]),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('SAVE')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
           ],
         ),
       ),
@@ -343,14 +343,14 @@ class _GearRandomizerState extends State<GearRandomizer> {
   }
 
   Future<void> _savePreset(AppScope s) async {
-    final name = await askText(context, title: 'SAVE AS PRESET', initial: widget.mix ? 'Random mix ${gearPresets(s).length + 1}' : 'Random preset');
+    final name = await askText(context, title: 'Save as preset', initial: widget.mix ? 'Random mix ${gearPresets(s).length + 1}' : 'Random preset');
     if (name == null || name.trim().isEmpty) return;
     setGearPresets(s, [...gearPresets(s), loadoutToPreset(s, {'name': name.trim(), 'items': items})]);
     if (mounted) toast(context, 'Saved to My Gear presets');
   }
 
   Future<void> _equip(AppScope s) async {
-    final ok = await confirm(context, title: 'EQUIP ON ${s.riot.active!.riotId.toUpperCase()}?', ok: 'EQUIP',
+    final ok = await confirm(context, title: 'Equip on ${s.riot.active!.riotId.toUpperCase()}?', ok: 'Equip',
         message: 'Puts this on your Riot account: skins, variants, buddies, card, title and sprays you own. What you don\'t own is skipped.');
     if (!ok) return;
     try {
@@ -371,10 +371,10 @@ class _GearRandomizerState extends State<GearRandomizer> {
         return FractionallySizedBox(
           heightFactor: 0.7,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-            Text('BANNED FROM RANDOM · ${bans.length}', style: VText.d(20, weight: FontWeight.w900)),
+            Text('Banned from random · ${bans.length}', style: VText.d(20, weight: FontWeight.w900)),
             const Muted('These never come up in the randomizer or Random mix. Tap ✕ to allow one again.', size: 11),
             const SizedBox(height: 8),
-            if (bans.isEmpty) const Muted('Nothing banned.'),
+            if (bans.isEmpty) const EmptyPlate('Nothing banned.'),
             for (final id in bans)
               Builder(builder: (_) {
                 final it = s.catalog.item(id);
@@ -420,7 +420,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.mix ? 'RANDOM MIX' : 'LOADOUT RANDOMIZER')),
+      appBar: AppBar(title: Text(widget.mix ? 'Random mix' : 'Loadout randomizer')),
       body: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 60), children: [
         // Actions as visible icons.
         Row(children: [
@@ -433,19 +433,19 @@ class _GearRandomizerState extends State<GearRandomizer> {
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          PremiumChip(label: const Text('OWNED ONLY'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
-          PremiumChip(label: const Text('SAME COLLECTION'), selected: sameCollection, onSelected: (v) => setState(() => sameCollection = v)),
-          ActionChip(avatar: const Icon(Icons.block, size: 16, color: VColors.red), label: Text('BANNED · ${bans.length}'), onPressed: () => _bansSheet(s)),
+          PremiumChip(label: const Text('Owned only'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
+          PremiumChip(label: const Text('Same collection'), selected: sameCollection, onSelected: (v) => setState(() => sameCollection = v)),
+          ActionChip(avatar: const Icon(Icons.block, size: 16, color: VColors.red), label: Text('Banned · ${bans.length}'), onPressed: () => _bansSheet(s)),
         ]),
         const SizedBox(height: 6),
-        Text('WHAT TO ROLL', style: VText.m(9)),
+        Text('What to roll', style: VText.m(9)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final p in const [('card', 'CARD'), ('title', 'TITLE'), ('sprays', 'SPRAYS'), ('flex', 'FLEX IN SLOTS'), ('skins', 'SKINS'), ('variants', 'VARIANTS'), ('buddies', 'BUDDIES')])
             PremiumChip(label: Text(p.$2), selected: parts.contains(p.$1), onSelected: (v) => setState(() => v ? parts.add(p.$1) : parts.remove(p.$1))),
         ]),
         const SizedBox(height: 6),
-        Text('EDITIONS (SKINS)', style: VText.m(9)),
+        Text('Editions (skins)', style: VText.m(9)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final e in editionNames)
@@ -457,27 +457,27 @@ class _GearRandomizerState extends State<GearRandomizer> {
           child: FilledButton.icon(
             onPressed: ready ? _rollAll : null,
             icon: const Icon(Icons.casino, size: 24),
-            label: Text('ROLL EVERYTHING${locked.isEmpty ? '' : ' (${locked.length} LOCKED)'}', style: VText.d(20, weight: FontWeight.w900)),
+            label: Text('Roll everything${locked.isEmpty ? '' : ' (${locked.length} locked)'}', style: VText.d(20, weight: FontWeight.w900)),
           ),
         ),
-        if (collection.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('COLLECTION: ${collection.toUpperCase()}', style: VText.m(11, color: VColors.gold))),
+        if (collection.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Collection: ${collection.toUpperCase()}', style: VText.m(11, color: VColors.gold))),
         const SizedBox(height: 12),
-        Text('// PLAYER SETTINGS', style: VText.m(11, color: VColors.red)),
+        Text('// Player settings', style: VText.m(11, color: VColors.red)),
         const SizedBox(height: 6),
-        _row(s, label: 'PLAYER CARD', it: _itemAt(s, 'cosmetic:playercard'), lockKey: 'cosmetic:playercard', artW: 40, artH: 80, reroll: () => _rollExtra(s, 'cosmetic:playercard')),
-        _row(s, label: 'TITLE', it: _itemAt(s, 'cosmetic:title'), lockKey: 'cosmetic:title', artW: 40, artH: 30, reroll: () => _rollExtra(s, 'cosmetic:title')),
+        _row(s, label: 'Player card', it: _itemAt(s, 'cosmetic:playercard'), lockKey: 'cosmetic:playercard', artW: 40, artH: 80, reroll: () => _rollExtra(s, 'cosmetic:playercard')),
+        _row(s, label: 'Title', it: _itemAt(s, 'cosmetic:title'), lockKey: 'cosmetic:title', artW: 40, artH: 30, reroll: () => _rollExtra(s, 'cosmetic:title')),
         const SizedBox(height: 6),
-        Text('// SPRAY WHEEL', style: VText.m(11, color: VColors.red)),
+        Text('// Spray wheel', style: VText.m(11, color: VColors.red)),
         const SizedBox(height: 6),
         for (var i = 1; i <= 4; i++)
           Builder(builder: (_) {
             final it = _itemAt(s, 'cosmetic:spray:$i');
             return _row(s,
-                label: 'SLOT $i · ${it.kind == 'flex' ? 'FLEX' : 'SPRAY'}', it: it, lockKey: 'cosmetic:spray:$i', artW: 48, artH: 48,
+                label: 'Slot $i · ${it.kind == 'flex' ? 'flex' : 'spray'}', it: it, lockKey: 'cosmetic:spray:$i', artW: 48, artH: 48,
                 reroll: () => _rollExtra(s, 'cosmetic:spray:$i'));
           }),
         const SizedBox(height: 6),
-        Text('// WEAPONS', style: VText.m(11, color: VColors.red)),
+        Text('// Weapons', style: VText.m(11, color: VColors.red)),
         const SizedBox(height: 6),
         for (final w in s.catalog.weaponList)
           Builder(builder: (_) {
@@ -500,7 +500,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
                         child: Row(children: [
                           SizedBox(width: 30, height: 30, child: b != null && b.known ? Art(b, height: 30) : const Icon(Icons.attachment, size: 16, color: VColors.muted)),
                           const SizedBox(width: 6),
-                          Expanded(child: Text(b != null && b.known ? 'BUDDY: ${b.name}' : 'NO BUDDY', softWrap: true, style: VText.m(9, color: VColors.text))),
+                          Expanded(child: Text(b != null && b.known ? 'Buddy: ${b.name}' : 'No buddy', softWrap: true, style: VText.m(9, color: VColors.text))),
                           IconButton(tooltip: 'Reroll the buddy', visualDensity: VisualDensity.compact, icon: const Icon(Icons.casino_outlined, size: 16),
                               onPressed: locked.contains(w.name) ? null : () => setState(() => _rollBuddy(s, w))),
                           IconButton(

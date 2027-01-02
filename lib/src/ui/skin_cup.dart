@@ -188,7 +188,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
     if (t == null) {
       final clip = (await Clipboard.getData('text/plain'))?.text ?? '';
       if (!mounted) return;
-      t = await askText(context, title: 'IMPORT A WORLD CUP', hint: 'Paste a code or a link', initial: readCupCode(clip) != null ? clip.trim() : '');
+      t = await askText(context, title: 'Import a world cup', hint: 'Paste a code or a link', initial: readCupCode(clip) != null ? clip.trim() : '');
     }
     if (t == null || t.trim().isEmpty || !mounted) return;
     final base = readCupCode(t);
@@ -220,7 +220,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
         _updateCup(d, id, (x) => {...x, 'entries': e, 'picks': <String>[]});
         toast(context, 'New draw. Matches start over.');
       case 'rename':
-        final n = await askText(context, title: 'RENAME', initial: '${c['name']}');
+        final n = await askText(context, title: 'Rename', initial: '${c['name']}');
         if (n != null && n.trim().length >= 2) _updateCup(d, id, (x) => {...x, 'name': n.trim().substring(0, math.min(60, n.trim().length))});
       case 'link':
         await Clipboard.setData(ClipboardData(text: cupLink(c)));
@@ -234,7 +234,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
         setState(() => tab = 'mine');
         toast(context, 'Copied to your World Cups');
       case 'delete':
-        if (await confirm(context, title: 'DELETE "${'${c['name']}'.toUpperCase()}"?', message: 'Removes this World Cup and its results.', ok: 'DELETE', danger: true)) {
+        if (await confirm(context, title: 'Delete "${'${c['name']}'.toUpperCase()}"?', message: 'Removes this World Cup and its results.', ok: 'Delete', danger: true)) {
           _saveCups(d, [for (final x in skinCups(d)) if (x['id'] != id) x]);
         }
     }
@@ -288,7 +288,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
             ),
           );
       return Scaffold(
-        appBar: widget.embedded ? null : AppBar(title: const Text('SKIN WORLD CUP'), actions: [
+        appBar: widget.embedded ? null : AppBar(title: const Text('Skin world cup'), actions: [
           IconButton(
             tooltip: 'How it works',
             icon: const Icon(Icons.info_outline),
@@ -299,7 +299,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
                 content: const Text('Pick 4 to 64 skins, sprays, cards or buddies. They face each other two at a time: tap the one you like more and it goes on to the next round, until one is left.\n\n'
                     'Share a World Cup as a link or a code. Friends play the same draw and get their own winner. Links never expire.\n\n'
                     'Your World Cups sync with your VALOWISH account, on the app and the website.'),
-                actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('GOT IT'))],
+                actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Got it'))],
               ),
             ),
           ),
@@ -314,7 +314,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
                   if (id != null && mounted) setState(() => tab = 'mine');
                 },
                 icon: const Icon(Icons.add),
-                label: const Text('NEW WORLD CUP'),
+                label: const Text('New world cup'),
               ),
             ),
             const SizedBox(width: 10),
@@ -323,7 +323,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
                 style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
                 onPressed: _import,
                 icon: const Icon(Icons.download),
-                label: const Text('IMPORT CODE'),
+                label: const Text('Import code'),
               ),
             ),
           ]),
@@ -605,7 +605,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
       final body = switch (step) { 0 => _info(s), 1 => _participants(s), _ => _review(s) };
       final canNext = step == 0 ? infoOk : step == 1 ? picked.length == size : true;
       return Scaffold(
-        appBar: AppBar(title: const Text('NEW WORLD CUP')),
+        appBar: AppBar(title: const Text('New world cup')),
         body: Column(children: [
           Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: _stepper()),
           Expanded(child: body),
@@ -641,10 +641,10 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
                           },
                     icon: Icon(step == 2 ? Icons.check : Icons.arrow_forward),
                     label: Text(step == 0
-                        ? 'NEXT'
+                        ? 'Next'
                         : step == 1
-                            ? (picked.length == size ? 'REVIEW' : '${size - picked.length} MORE TO PICK')
-                            : 'CREATE WORLD CUP'),
+                            ? (picked.length == size ? 'Review' : '${size - picked.length} more to pick')
+                            : 'Create world cup'),
                   ),
                 ),
               ]),
@@ -745,7 +745,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
         action(Icons.add, 'Choose', left == 0
             ? null
             : () async {
-                final ids = await pickItems(context, title: 'CHOOSE ${cupKindName(kind).toUpperCase()}', kinds: [kind], max: left, already: picked.toSet());
+                final ids = await pickItems(context, title: 'Choose ${cupKindName(kind).toUpperCase()}', kinds: [kind], max: left, already: picked.toSet());
                 if (ids != null) setState(() => manual.addAll(ids.where((i) => !picked.contains(i)).take(size - picked.length)));
               }),
         const SizedBox(width: 8),
@@ -769,7 +769,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
               lastRandom = null;
             }),
             icon: const Icon(Icons.undo, size: 16),
-            label: const Text('UNDO RANDOM'),
+            label: const Text('Undo random'),
           ),
       ]),
       const SizedBox(height: 10),
@@ -807,7 +807,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
           if (left > 0)
             InkWell(
               onTap: () async {
-                final ids = await pickItems(context, title: 'CHOOSE ${cupKindName(kind).toUpperCase()}', kinds: [kind], max: left, already: picked.toSet());
+                final ids = await pickItems(context, title: 'Choose ${cupKindName(kind).toUpperCase()}', kinds: [kind], max: left, already: picked.toSet());
                 if (ids != null) setState(() => manual.addAll(ids.where((i) => !picked.contains(i)).take(size - picked.length)));
               },
               child: Container(
@@ -841,9 +841,9 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
       ),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => step = 1), icon: const Icon(Icons.edit_outlined), label: const Text('EDIT PICKS'))),
+        Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => step = 1), icon: const Icon(Icons.edit_outlined), label: const Text('Edit picks'))),
         const SizedBox(width: 8),
-        Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => order = [...o]..shuffle()), icon: const Icon(Icons.shuffle), label: const Text('SHUFFLE DRAW'))),
+        Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => order = [...o]..shuffle()), icon: const Icon(Icons.shuffle), label: const Text('Shuffle draw'))),
       ]),
       const SizedBox(height: 6),
       const Muted('Matches go in this order: #1 against #2, #3 against #4, and so on. Long-press and drag to move one.', size: 11),
@@ -872,7 +872,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
                   SizedBox(width: w >= 600 ? 120 : 80, height: 40, child: Art(s.catalog.item(o[i]), height: 40)),
                   const SizedBox(width: 10),
                   Expanded(child: Text(s.catalog.item(o[i]).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w700))),
-                  if (i.isEven) Text('VS', style: VText.m(9, color: VColors.red)),
+                  if (i.isEven) Text('Vs', style: VText.m(9, color: VColors.red)),
                   const Icon(Icons.drag_indicator, color: VColors.muted),
                 ]),
               ),
@@ -898,7 +898,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('NEW WORLD CUP')),
+      appBar: AppBar(title: const Text('New world cup')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         const SizedBox(height: 30),
         Panel(
@@ -932,7 +932,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
           style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18)),
           onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => CupPlayScreen(id: '${c['id']}'))),
           icon: const Icon(Icons.play_arrow),
-          label: const Text('PLAY NOW'),
+          label: const Text('Play now'),
         ),
       ]),
     );
@@ -1020,7 +1020,7 @@ class _CupPlayScreenState extends State<CupPlayScreen> {
         );
       }
 
-      const vs = CircleAvatar(radius: 26, backgroundColor: VColors.bg, child: CircleAvatar(radius: 22, backgroundColor: VColors.red, child: Text('VS', style: TextStyle(fontWeight: FontWeight.w900, color: VColors.white))));
+      const vs = CircleAvatar(radius: 26, backgroundColor: VColors.bg, child: CircleAvatar(radius: 22, backgroundColor: VColors.red, child: Text('Vs', style: TextStyle(fontWeight: FontWeight.w900, color: VColors.white))));
       return Scaffold(
         appBar: AppBar(title: Text('${c['name']}'), actions: [
           IconButton(

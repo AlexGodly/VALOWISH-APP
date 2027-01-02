@@ -271,7 +271,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
             if (my != null) my,
           ]);
     if (widget.embedded) return body;
-    return Scaffold(appBar: AppBar(title: const Text('LEADERBOARDS')), body: body);
+    return Scaffold(appBar: AppBar(title: const Text('Leaderboards')), body: body);
   }
 }
 
@@ -536,7 +536,7 @@ Future<void> showCollectorRanks(BuildContext context, String uname) => showModal
               Row(children: [
                 const Icon(Icons.emoji_events, color: _gold, size: 30),
                 const SizedBox(width: 10),
-                Expanded(child: Text('${nameOf(uname)}\'S PLACES', style: VText.d(22, weight: FontWeight.w900))),
+                Expanded(child: Text('${nameOf(uname)}\'s places', style: VText.d(22, weight: FontWeight.w900))),
               ]),
               const SizedBox(height: 4),
               const Muted('On every board. Tap one to open it.', size: 12),

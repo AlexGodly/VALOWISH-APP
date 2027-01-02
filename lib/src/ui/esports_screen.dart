@@ -53,7 +53,7 @@ class _EsportsScreenState extends State<EsportsScreen> {
       final loading = kCompletionKinds.any((k) => s.catalog.kind(k.$1).isEmpty);
       final names = {for (final k in kCompletionKinds) k.$1: k.$2.toUpperCase()};
       return Scaffold(
-        appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('ESPORTS')),
+        appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('Esports')),
         body: CustomScrollView(slivers: [
           SliverToBoxAdapter(
             child: Padding(
@@ -68,11 +68,11 @@ class _EsportsScreenState extends State<EsportsScreen> {
                 const SizedBox(height: 10),
                 if (all.isNotEmpty)
                   Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    CompletionBar(label: 'ALL ESPORTS ITEMS', owned: owned, total: all.length),
+                    CompletionBar(label: 'All esports items', owned: owned, total: all.length),
                     const Muted('Esports items are recognised by their names (Champions, VCT, team names), so a few may be missing or misgrouped.', size: 11),
                   ])),
-                if (loading) const Padding(padding: EdgeInsets.all(12), child: Center(child: Muted('Loading the catalog…'))),
-                if (!loading && groups.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('No esports items found.'))),
+                if (loading) const Padding(padding: EdgeInsets.all(12), child: WaitPlate('Loading the catalog…')),
+                if (!loading && groups.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: EmptyPlate('No esports items found.'))),
               ]),
             ),
           ),

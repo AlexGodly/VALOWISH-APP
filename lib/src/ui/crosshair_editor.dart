@@ -56,7 +56,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
   Future<void> _import() async {
     final clip = (await Clipboard.getData('text/plain'))?.text ?? '';
     if (!mounted) return;
-    final t = await askText(context, title: 'IMPORT A CROSSHAIR CODE', initial: Crosshair.isCode(clip) ? clip.trim() : '', hint: '0;P;c;5;h;0;0l;4;0o;2;0a;1;0f;0;1b;0');
+    final t = await askText(context, title: 'Import a crosshair code', initial: Crosshair.isCode(clip) ? clip.trim() : '', hint: '0;P;c;5;h;0;0l;4;0o;2;0a;1;0f;0;1b;0');
     if (t == null || !mounted) return;
     final y = Crosshair.tryParse(t);
     if (y == null) return toast(context, 'That isn\'t a VALORANT crosshair code');
@@ -70,7 +70,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
       canPop: !changed,
       onPopInvokedWithResult: (did, _) async {
         if (did) return;
-        if (await confirm(context, title: 'LEAVE WITHOUT SAVING?', message: 'Your changes to this crosshair are lost.', ok: 'LEAVE', danger: true)) {
+        if (await confirm(context, title: 'Leave without saving?', message: 'Your changes to this crosshair are lost.', ok: 'Leave', danger: true)) {
           if (context.mounted) Navigator.of(context).pop();
         }
       },
@@ -78,7 +78,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
         appBar: AppBar(
           title: GestureDetector(
             onTap: () async {
-              final n = await askText(context, title: 'RENAME', initial: name);
+              final n = await askText(context, title: 'Rename', initial: name);
               if (n != null && n.trim().isNotEmpty) _edit(() => name = n.trim());
             },
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -92,7 +92,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
               tooltip: 'Rename',
               icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
-                final n = await askText(context, title: 'RENAME', initial: name);
+                final n = await askText(context, title: 'Rename', initial: name);
                 if (n != null && n.trim().isNotEmpty) _edit(() => name = n.trim());
               },
             ),
@@ -101,7 +101,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
                 tooltip: 'Delete from your library',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  if (!await confirm(context, title: 'DELETE "${name.toUpperCase()}"?', message: 'It\'s removed from your library. Crosshairs already in the game stay there.', ok: 'DELETE', danger: true)) return;
+                  if (!await confirm(context, title: 'Delete "${name.toUpperCase()}"?', message: 'It\'s removed from your library. Crosshairs already in the game stay there.', ok: 'Delete', danger: true)) return;
                   if (!context.mounted) return;
                   CrosshairLibrary(s.data).remove([widget.saved!.id]);
                   Navigator.pop(context);
@@ -132,7 +132,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
                     toast(context, 'Code copied. Paste it in VALORANT: Settings › Crosshair › Import');
                   },
                   icon: const Icon(Icons.copy, size: 18),
-                  label: const Text('COPY CODE'),
+                  label: const Text('Copy code'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -140,7 +140,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
                 child: FilledButton.icon(
                   onPressed: _save,
                   icon: const Icon(Icons.check, size: 18),
-                  label: Text(widget.saved != null ? 'SAVE' : 'SAVE TO LIBRARY'),
+                  label: Text(widget.saved != null ? 'Save' : 'Save to library'),
                 ),
               ),
             ]),
@@ -252,22 +252,22 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
             child: SelectableText(x.code, style: VText.m(12, color: VColors.text, spacing: 0.4)),
           ),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: _import, icon: const Icon(Icons.input, size: 16), label: const Text('IMPORT CODE')),
+            OutlinedButton.icon(onPressed: _import, icon: const Icon(Icons.input, size: 16), label: const Text('Import code')),
             OutlinedButton.icon(
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: x.code));
                 toast(context, 'Code copied. Paste it in VALORANT: Settings › Crosshair › Import');
               },
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('COPY CODE'),
+              label: const Text('Copy code'),
             ),
-            OutlinedButton.icon(onPressed: () => Share.share('$name · VALORANT crosshair\n${x.code}'), icon: const Icon(Icons.ios_share, size: 16), label: const Text('SHARE')),
+            OutlinedButton.icon(onPressed: () => Share.share('$name · VALORANT crosshair\n${x.code}'), icon: const Icon(Icons.ios_share, size: 16), label: const Text('Share')),
             TextButton.icon(
               onPressed: () async {
-                if (await confirm(context, title: 'RESET TO DEFAULT?', message: 'Every setting goes back to VALORANT\'s default crosshair.', ok: 'RESET')) _edit(() => x = Crosshair.standard());
+                if (await confirm(context, title: 'Reset to default?', message: 'Every setting goes back to VALORANT\'s default crosshair.', ok: 'Reset')) _edit(() => x = Crosshair.standard());
               },
               icon: const Icon(Icons.restart_alt, size: 16),
-              label: const Text('RESET'),
+              label: const Text('Reset'),
             ),
           ]),
         ]),
@@ -566,7 +566,7 @@ Future<String?> pickCustomColor(BuildContext context, String start) {
           ]);
       return AlertDialog(
         backgroundColor: VColors.panel,
-        title: const Text('CUSTOM COLOR'),
+        title: const Text('Custom color'),
         content: SizedBox(
           width: 340,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -586,7 +586,7 @@ Future<String?> pickCustomColor(BuildContext context, String start) {
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('CANCEL')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton(
             onPressed: () {
               final t = hexCtrl.text.replaceAll('#', '');
@@ -594,7 +594,7 @@ Future<String?> pickCustomColor(BuildContext context, String start) {
               final color = v != null && t.length == 6 ? Color(v | 0xFF000000) : c.toColor();
               Navigator.pop(context, hexOf(color));
             },
-            child: const Text('USE'),
+            child: const Text('Use'),
           ),
         ],
       );

@@ -280,7 +280,7 @@ class _PurchasesViewState extends State<PurchasesView> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                     Text(k.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w900, color: on ? VColors.text : VColors.dim)),
                     Text('${fmt(c.$2)} VP', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800, color: c.$2 > 0 ? VColors.gold : VColors.muted)),
-                    Text('${c.$1} PURCHASE${c.$1 == 1 ? '' : 'S'}${share == null || share == 0 ? '' : ' · ${(share * 100).round()}%'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: VColors.text)),
+                    Text('${c.$1} purchase${c.$1 == 1 ? '' : 's'}${share == null || share == 0 ? '' : ' · ${(share * 100).round()}%'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: VColors.text)),
                   ]),
                 ),
               ]),
@@ -317,7 +317,7 @@ class _PurchasesViewState extends State<PurchasesView> {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
       Row(children: [
         Text('// ', style: VText.m(11, color: VColors.red)),
-        Expanded(child: Text('PURCHASE HISTORY', style: VText.d(24, weight: FontWeight.w900))),
+        Expanded(child: Text('Purchase history', style: VText.d(24, weight: FontWeight.w900))),
         if (riot != null)
           s.riot.extrasBusy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -355,7 +355,7 @@ class _PurchasesViewState extends State<PurchasesView> {
           child: Text([if (logged > 0) '${vpText(logged)} OF IT LOGGED BY HAND', if (!wide && kc > 0) '${fmt(kc)} KC'].join(' · '), style: VText.m(9)),
         ),
       const SizedBox(height: 10),
-      Text('BY STORE', style: VText.m(10, color: VColors.text, spacing: 1.5)),
+      Text('By store', style: VText.m(10, color: VColors.text, spacing: 1.5)),
       const SizedBox(height: 6),
       LayoutBuilder(builder: (context, box) {
         // Every store fits on one or two rows, each tile wide enough for its text.
@@ -371,7 +371,7 @@ class _PurchasesViewState extends State<PurchasesView> {
       FilledButton.icon(
         onPressed: () => logPurchaseDialog(context),
         icon: const Icon(Icons.add, size: 18),
-        label: const Text('LOG A PURCHASE'),
+        label: const Text('Log a purchase'),
       ),
       const SizedBox(height: 8),
       if (riot != null)
@@ -404,7 +404,7 @@ class _PurchasesViewState extends State<PurchasesView> {
             ]);
           }),
         Row(children: [
-          Text('SORT', style: VText.m(10)),
+          Text('Sort', style: VText.m(10)),
           const SizedBox(width: 6),
           PopupMenuButton<String>(
             tooltip: 'Sort',
@@ -421,12 +421,12 @@ class _PurchasesViewState extends State<PurchasesView> {
             child: Chip(
               avatar: const Icon(Icons.sort, size: 16, color: VColors.red),
               label: Text(switch (sort) {
-                'oldest' => 'OLDEST FIRST',
-                'price-desc' => 'PRICE HIGH → LOW',
-                'price-asc' => 'PRICE LOW → HIGH',
-                'name' => 'NAME A–Z',
-                'edition' => 'TIER',
-                _ => 'NEWEST FIRST',
+                'oldest' => 'Oldest first',
+                'price-desc' => 'Price high → low',
+                'price-asc' => 'Price low → high',
+                'name' => 'Name a–z',
+                'edition' => 'Tier',
+                _ => 'Newest first',
               }),
             ),
           ),
@@ -453,7 +453,7 @@ class _PurchasesViewState extends State<PurchasesView> {
             ),
         ]),
       ],
-      if (rows.isEmpty) const Muted('No purchases yet. LOG A PURCHASE adds ones VALOWISH didn\'t record.') else if (shown.isEmpty) const Muted('No purchases match these filters.'),
+      if (rows.isEmpty) const EmptyPlate('No purchases yet. LOG A PURCHASE adds ones VALOWISH didn\'t record.') else if (shown.isEmpty) const EmptyPlate('No purchases match these filters.'),
       ...list,
     ]);
   }
@@ -526,7 +526,7 @@ class _PurchaseRow extends StatelessWidget {
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: const BoxDecoration(gradient: LinearGradient(colors: [VColor(0xFF2A3440), VColor(0xFF151C24)])),
-                      child: Text(it.known ? it.name.toUpperCase() : 'TITLE', textAlign: TextAlign.center, maxLines: 2, style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
+                      child: Text(it.known ? it.name.toUpperCase() : 'Title', textAlign: TextAlign.center, maxLines: 2, style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
                     )
                   : SizedBox(height: 54, child: Art(it, height: 54)),
     );
@@ -541,7 +541,7 @@ class _PurchaseRow extends StatelessWidget {
         if (it.weapon.isNotEmpty && it.kind == 'skins') Text(it.weapon.toUpperCase(), style: VText.m(10)),
         EditionChip(it, size: 10),
         if (st.$1 != 'other') Text(st.$2, style: VText.m(10, color: st.$4)),
-        Text(fromRiot ? 'FROM RIOT ACCOUNT' : r['manual'] == true ? 'LOGGED BY HAND' : r['logged'] == true ? 'LOGGED' : 'RECORDED',
+        Text(fromRiot ? 'From Riot account' : r['manual'] == true ? 'Logged by hand' : r['logged'] == true ? 'Logged' : 'Recorded',
             style: VText.m(10, color: fromRiot ? VColors.green : r['logged'] == true ? VColors.gold : VColors.muted)),
       ]),
       const SizedBox(height: 4),
@@ -563,11 +563,11 @@ class _PurchaseRow extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'undo') {
-                final ok = await confirm(context, title: 'UNDO THIS PURCHASE?', ok: 'UNDO PURCHASE',
+                final ok = await confirm(context, title: 'Undo this purchase?', ok: 'Undo purchase',
                     message: 'Takes it out of your Locker, adds the VP back and puts it back on the lists it was on.');
                 if (ok) d.revertPurchase('${r['id']}');
               } else {
-                final ok = await confirm(context, title: 'DELETE THIS RECORD?', ok: 'DELETE',
+                final ok = await confirm(context, title: 'Delete this record?', ok: 'Delete',
                     message: 'Only the history entry is removed. Your Locker and VP stay as they are.');
                 if (ok) d.deletePurchaseRecord('${r['id']}');
               }
@@ -609,10 +609,10 @@ class _AccountsTab extends StatelessWidget {
     final s = AppScope.of(context);
     final r = s.riot;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
-      Text('RIOT ACCOUNTS', style: VText.d(24, weight: FontWeight.w900)),
-      Text(r.accounts.length > 1 ? 'DRAG TO REORDER · THE PROFILE SWITCHER USES THIS ORDER' : 'ADD MORE ACCOUNTS TO SWITCH BETWEEN THEM', style: VText.m(10)),
+      Text('Riot accounts', style: VText.d(24, weight: FontWeight.w900)),
+      Text(r.accounts.length > 1 ? 'Drag to reorder · the profile switcher uses this order' : 'Add more accounts to switch between them', style: VText.m(10)),
       const SizedBox(height: 8),
-      if (r.accounts.isEmpty) const Muted('No Riot account yet. Signing in fills your store, Locker and purchases automatically.'),
+      if (r.accounts.isEmpty) const EmptyPlate('No Riot account yet. Signing in fills your store, Locker and purchases automatically.'),
       ReorderableListView(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -634,9 +634,9 @@ class _AccountsTab extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(a.riotId, style: VText.d(17, weight: FontWeight.w900), overflow: TextOverflow.ellipsis),
-                      Text('${a.region.toUpperCase()} · ${st.status}${current ? ' · ACTIVE' : ''}', style: VText.m(9, color: st.color), overflow: TextOverflow.ellipsis),
+                      Text('${a.region.toUpperCase()} · ${st.status}${current ? ' · Active' : ''}', style: VText.m(9, color: st.color), overflow: TextOverflow.ellipsis),
                     ])),
-                    if (!current) TextButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('USE')),
+                    if (!current) TextButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('Use')),
                     ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.drag_handle, color: VColors.muted))),
                   ]),
                 );
@@ -648,7 +648,7 @@ class _AccountsTab extends StatelessWidget {
       OutlinedButton.icon(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())),
         icon: const Icon(Icons.settings_outlined, size: 18),
-        label: const Text('MANAGE RIOT ACCOUNTS'),
+        label: const Text('Manage Riot accounts'),
       ),
       const SizedBox(height: 16),
       const LinkedRiotAccounts(),
@@ -724,19 +724,19 @@ class _CloudCardState extends State<CloudCard> {
           const Muted('Saved in the cloud: every profile, Riot accounts included, with their wishlists, priority, notes, plans and purchases. Log in on any device to get them back. Riot itself you sign in to once per device.', size: 11),
           const SizedBox(height: 10),
           if (c.status == 'conflict') ...[
-            FilledButton(onPressed: () => c.resolveConflict(keepDevice: false), child: const Text('USE THE CLOUD COPY')),
+            FilledButton(onPressed: () => c.resolveConflict(keepDevice: false), child: const Text('Use the cloud copy')),
             const SizedBox(height: 6),
             OutlinedButton(onPressed: () async {
-              final ok = await confirm(context, title: 'KEEP THIS DEVICE\'S COPY?', ok: 'KEEP DEVICE COPY',
+              final ok = await confirm(context, title: 'Keep this device\'s copy?', ok: 'Keep device copy',
                   message: 'This device\'s data replaces the cloud copy, removing the items it doesn\'t have.');
               if (ok) c.resolveConflict(keepDevice: true);
-            }, child: const Text('KEEP THIS DEVICE\'S COPY')),
+            }, child: const Text('Keep this device\'s copy')),
             const SizedBox(height: 6),
           ],
           Row(children: [
-            Expanded(child: OutlinedButton(onPressed: c.status == 'checking' ? null : () => c.syncNow(), child: const Text('SYNC NOW'))),
+            Expanded(child: OutlinedButton(onPressed: c.status == 'checking' ? null : () => c.syncNow(), child: const Text('Sync now'))),
             const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(onPressed: () => c.signOut(), child: const Text('LOG OUT'))),
+            Expanded(child: OutlinedButton(onPressed: () => c.signOut(), child: const Text('Log out'))),
           ]),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
@@ -756,22 +756,22 @@ class _CloudCardState extends State<CloudCard> {
               ),
             TextButton(
               onPressed: () async {
-                final v = await askText(context, title: 'NEW PASSWORD', hint: 'At least six characters');
+                final v = await askText(context, title: 'New password', hint: 'At least six characters');
                 if (v == null) return;
                 final e = await c.changePassword(v);
                 if (context.mounted) toast(context, e ?? 'Password changed');
               },
-              child: const Text('CHANGE PASSWORD'),
+              child: const Text('Change password'),
             ),
           ]),
         ] else ...[
-          const Text('KEEP YOUR DATA ON EVERY DEVICE', style: TextStyle(fontWeight: FontWeight.w900)),
+          const Text('Keep your data on every device', style: TextStyle(fontWeight: FontWeight.w900)),
           const Text('Without a VALOWISH account, your wishlists, priority, notes and plans (for every profile, Riot accounts included) are saved only on this device. '
               'Uninstall the app or change phones and they\'re gone.', style: TextStyle(color: VColor(0xFFE6A817), fontSize: 12)),
           const Muted('Log in or create a free account here. It\'s the same account as the website.', size: 11),
           const SizedBox(height: 10),
           PremiumSwitch<bool>(
-            segments: const [ButtonSegment(value: false, label: Text('LOG IN')), ButtonSegment(value: true, label: Text('CREATE ACCOUNT'))],
+            segments: const [ButtonSegment(value: false, label: Text('Log in')), ButtonSegment(value: true, label: Text('Create account'))],
             selected: {signingUp},
             onSelectionChanged: (v) => setState(() => signingUp = v.first),
           ),
@@ -790,7 +790,7 @@ class _CloudCardState extends State<CloudCard> {
           const SizedBox(height: 10),
           FilledButton(
             onPressed: busy ? null : () => _run(() => signingUp ? c.signUp(email.text, password.text, contactEmail: contact.text) : c.signIn(email.text, password.text)),
-            child: Text(signingUp ? 'CREATE ACCOUNT' : 'LOG IN'),
+            child: Text(signingUp ? 'Create account' : 'Log in'),
           ),
         ],
       ]),
@@ -806,9 +806,9 @@ class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('VALOWISH ACCOUNT')),
+        appBar: AppBar(title: const Text('VALOWISH account')),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-          Text('YOUR DATA, ON EVERY DEVICE', style: VText.d(26, weight: FontWeight.w900)),
+          Text('Your data, on every device', style: VText.d(26, weight: FontWeight.w900)),
           const SizedBox(height: 8),
           for (final (icon, text) in const [
             (Icons.favorite_border, 'Wishlists, priority, favorites, tier lists, loadouts, notes and plans'),
@@ -851,7 +851,7 @@ class LinkedRiotAccounts extends StatelessWidget {
       Eyebrow('linked riot accounts · ${profiles.length}'),
       const SizedBox(height: 6),
       if (profiles.isEmpty)
-        const Panel(child: Muted('No Riot accounts yet. Sign in with Riot from the profile switcher and its lists are saved here.'))
+        const EmptyPlate('No Riot accounts yet. Sign in with Riot from the profile switcher and its lists are saved here.')
       else
         for (final e in profiles.entries)
           Builder(builder: (context) {
@@ -889,7 +889,7 @@ class LinkedRiotAccounts extends StatelessWidget {
                   Row(children: [
                     Expanded(child: OutlinedButton.icon(
                       onPressed: saved == 0 ? null : () async {
-                        final ok = await confirm(context, title: 'DELETE THIS ACCOUNT\'S DATA?', ok: 'DELETE DATA',
+                        final ok = await confirm(context, title: 'Delete this account\'s data?', ok: 'Delete data',
                             message: 'Empties ${p['riotId']}\'s wishlist, Locker, priority, notes, plans and purchases on every device and in the cloud. '
                                 'The account stays linked. This can\'t be undone.');
                         if (ok) {
@@ -898,13 +898,13 @@ class LinkedRiotAccounts extends StatelessWidget {
                         }
                       },
                       icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                      label: const Text('DELETE DATA'),
+                      label: const Text('Delete data'),
                     )),
                     const SizedBox(width: 8),
                     Expanded(child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(foregroundColor: VColors.red, side: const BorderSide(color: VColors.red)),
                       onPressed: () async {
-                        final ok = await confirm(context, title: 'UNLINK ${'${p['riotId'] ?? 'THIS ACCOUNT'}'.toUpperCase()}?', ok: 'UNLINK',
+                        final ok = await confirm(context, title: 'Unlink ${'${p['riotId'] ?? 'this account'}'.toUpperCase()}?', ok: 'Unlink',
                             message: 'Removes this Riot account and all its data from your VALOWISH account, the cloud and every device, '
                                 'and signs it out here. You can sign in with it again later; it starts empty. This can\'t be undone.');
                         if (!ok) return;
@@ -913,7 +913,7 @@ class LinkedRiotAccounts extends StatelessWidget {
                         if (context.mounted) toast(context, 'Unlinked');
                       },
                       icon: const Icon(Icons.link_off, size: 18),
-                      label: const Text('UNLINK'),
+                      label: const Text('Unlink'),
                     )),
                   ]),
                 ]),
@@ -958,7 +958,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
           expand: false,
           initialChildSize: 0.8,
           builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-            Text('WHICH BATTLE PASS?', style: VText.d(20, weight: FontWeight.w900)),
+            Text('Which battle pass?', style: VText.d(20, weight: FontWeight.w900)),
             const SizedBox(height: 8),
             if (PassBook.instance.passes.isEmpty) const Muted('Battle passes are loading. Try again in a moment.'),
             for (final p in s.content.passesNewestFirst(PassBook.instance.passes))
@@ -980,7 +980,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
       id = 'battlepass:${pass.uuid}:${DateTime.now().millisecondsSinceEpoch}';
       passName = PassBook.label(pass);
     } else {
-      id = await pickSkin(context, title: 'WHAT DID YOU BUY?', kinds: const ['skins', 'bundles', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']);
+      id = await pickSkin(context, title: 'What did you buy?', kinds: const ['skins', 'bundles', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']);
     }
   }
   if (id == null || !context.mounted) return;
@@ -994,7 +994,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, set) => AlertDialog(
-      title: Text(edit != null ? 'EDIT PURCHASE' : bp ? 'LOG A BATTLE PASS' : 'LOG ${it.name.toUpperCase()}'),
+      title: Text(edit != null ? 'Edit purchase' : bp ? 'Log a battle pass' : 'Log ${it.name.toUpperCase()}'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(height: 70, child: bp ? const Icon(Icons.military_tech, size: 60, color: VColor(0xFF6FD27C)) : Art(it, height: 66)),
         if (bp || edit != null) TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
@@ -1011,14 +1011,14 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
         const SizedBox(height: 10),
         OutlinedButton.icon(
           icon: const Icon(Icons.event, size: 18),
-          label: Text('BOUGHT ON ${date.toString().substring(0, 10)}'),
+          label: Text('Bought on ${date.toString().substring(0, 10)}'),
           onPressed: () async {
             final d = await showDatePicker(context: c, initialDate: date, firstDate: DateTime(2020, 6), lastDate: DateTime.now());
             if (d != null) set(() => date = d);
           },
         ),
         const SizedBox(height: 10),
-        Text('WHERE FROM', style: VText.m(10)),
+        Text('Where from', style: VText.m(10)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final k in kPurchaseStores.skip(1))
@@ -1029,8 +1029,8 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
         const Muted('Logged purchases count in your totals. Your VP balance stays as it is.', size: 11),
       ])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(edit != null ? 'SAVE' : 'LOG IT')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(edit != null ? 'Save' : 'Log it')),
       ],
     )),
   );

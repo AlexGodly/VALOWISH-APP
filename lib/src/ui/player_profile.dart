@@ -235,7 +235,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
         RankPlate('Peak', icon: r == null || r.peakTier < 3 ? '' : s.content.rank(r.peakTier)?.icon ?? '', name: r == null ? 'Looking…' : rankName(s, r.peakTier), color: r == null ? VColors.muted : of(r.peakTier), onTap: history),
       ], phone: 2, tablet: 2, wide: 2),
       const SizedBox(height: 8),
-      OutlinedButton.icon(onPressed: history, icon: const Icon(Icons.history, size: 18), label: const Text('EVERY ACT AND RANK BADGE')),
+      OutlinedButton.icon(onPressed: history, icon: const Icon(Icons.history, size: 18), label: const Text('Every act and rank badge')),
     ]);
   }
 
@@ -275,7 +275,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     final dd = DiscoverData.instance;
     if (s.riot.active == null) return [const Muted('Sign in with a Riot account to see Agent Mastery.')];
     if (mastery == null) return [const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))];
-    if (mastery!.isEmpty) return [const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Muted('No Agent Mastery yet, or Riot doesn\'t share it for this player.')))];
+    if (mastery!.isEmpty) return [const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: EmptyPlate('No Agent Mastery yet, or Riot doesn\'t share it for this player.')))];
     final list = [...mastery!];
     switch (masterySort) {
       case 'act':
@@ -368,7 +368,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     return [
       Row(children: [
         Expanded(child: Text('tracker.gg', style: VText.d(22, weight: FontWeight.w900))),
-        TextButton.icon(onPressed: () => openTracker(name, tag), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN IN BROWSER')),
+        TextButton.icon(onPressed: () => openTracker(name, tag), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('Open in browser')),
       ]),
       const SizedBox(height: 6),
       if (riotWebViewSupported)

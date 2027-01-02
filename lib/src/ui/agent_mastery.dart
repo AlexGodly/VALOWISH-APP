@@ -152,7 +152,7 @@ class _AgentMasterySectionState extends State<AgentMasterySection> {
                   const SizedBox(width: 4),
                   Text('${e.key - life} levels to go', style: VText.b(12, color: VColors.muted)),
                 ] else
-                  Text('UNLOCKED', style: VText.m(10, color: VColors.green)),
+                  Text('Unlocked', style: VText.m(10, color: VColors.green)),
               ]),
               const SizedBox(height: 8),
               LayoutBuilder(builder: (context, box) {

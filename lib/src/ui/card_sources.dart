@@ -211,7 +211,7 @@ class _WhereToGetState extends State<WhereToGet> {
       DeckTitle('WHERE TO GET IT', icon: Icons.shopping_bag_outlined, color: VColors.red, sub: found == null ? 'Looking through the shop…' : real == 0 ? 'Not in a store or pack right now' : 'In $real place${real == 1 ? '' : 's'} in the WishCoin shop'),
       if (found == null) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: LinearProgressIndicator(minHeight: 3)),
       for (final x in all ? l : l.take(_first)) Padding(padding: const EdgeInsets.only(bottom: 8), child: _row(x)),
-      if (l.length > _first) TextButton(onPressed: () => setState(() => all = !all), child: Text(all ? 'SHOW LESS' : 'SHOW ALL ${l.length}')),
+      if (l.length > _first) TextButton(onPressed: () => setState(() => all = !all), child: Text(all ? 'Show less' : 'Show all ${l.length}')),
     ]);
   }
 

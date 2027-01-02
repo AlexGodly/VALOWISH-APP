@@ -72,19 +72,19 @@ class _ConfirmBox extends StatelessWidget {
             ]),
             const SizedBox(height: 14),
             Row(children: [
-              Text('PRICE', style: VText.m(10)),
+              Text('Price', style: VText.m(10)),
               const Spacer(),
               if (free) ...[
                 Text('${_fmt(price)}  ', style: VText.b(13, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
                 TokenIcon.of(token, size: 18),
                 const SizedBox(width: 6),
-                Text('FREE', style: VText.d(18, weight: FontWeight.w900, color: VColors.green)),
+                Text('Free', style: VText.d(18, weight: FontWeight.w900, color: VColors.green)),
               ] else
                 CoinAmount(price, size: 18),
             ]),
             const SizedBox(height: 6),
             Row(children: [
-              Text(free ? 'PAID WITH' : 'LEFT AFTER', style: VText.m(10)),
+              Text(free ? 'Paid with' : 'Left after', style: VText.m(10)),
               const Spacer(),
               if (free)
                 Text(token == 'rare' ? 'A Rare Pirate token' : 'A Pirate token', style: VText.b(12, weight: FontWeight.w800))
@@ -97,14 +97,14 @@ class _ConfirmBox extends StatelessWidget {
             ],
             const SizedBox(height: 16),
             Row(children: [
-              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context, false), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13)), child: const Text('CANCEL'))),
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context, false), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13)), child: const Text('Cancel'))),
               const SizedBox(width: 10),
               Expanded(
                 flex: 2,
                 child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: free ? VColors.green : VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
                   onPressed: () => Navigator.pop(context, true),
-                  child: Text(free ? 'TAKE IT FREE' : 'BUY', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
+                  child: Text(free ? 'Take it free' : 'Buy', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
                 ),
               ),
             ]),
@@ -152,7 +152,7 @@ Future<void> showPurchased(BuildContext context, List<Item> items) async {
             ),
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('PURCHASED', style: VText.m(11, color: VColors.green)),
+              Text('Purchased', style: VText.m(11, color: VColors.green)),
               const SizedBox(height: 12),
               SizedBox(
                 height: 170,
@@ -179,7 +179,7 @@ Future<void> showPurchased(BuildContext context, List<Item> items) async {
                 child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
                   onPressed: () => Navigator.pop(dc),
-                  child: Text('NICE', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
+                  child: Text('Nice', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
                 ),
               ),
             ]),

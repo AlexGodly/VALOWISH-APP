@@ -23,7 +23,7 @@ List<Map<String, dynamic>> customLists(AppData d) => d.records('customLists');
 void saveCustomLists(AppData d, List<Map<String, dynamic>> list, String label) => d.setRecords('customLists', list, label);
 
 Future<String?> _newList(BuildContext context, AppData d, {List<String> items = const []}) async {
-  final name = await askText(context, title: 'NEW LIST', hint: 'e.g. Next to buy, Clean skins');
+  final name = await askText(context, title: 'New list', hint: 'e.g. Next to buy, Clean skins');
   if (name == null || name.trim().isEmpty) return null;
   final l = {'id': uid(), 'name': name.trim(), 'items': items, 'at': DateTime.now().toUtc().toIso8601String()};
   saveCustomLists(d, [...customLists(d), l], 'List created');
@@ -54,14 +54,14 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
       if (cur == null) {
         return Scaffold(
           backgroundColor: VColors.bg,
-          appBar: AppBar(title: const Text('MY LISTS')),
+          appBar: AppBar(title: const Text('My lists')),
           floatingActionButton: aboveDock(context, FloatingActionButton.extended(
             onPressed: () async {
               final id = await _newList(context, d);
               if (id != null) setState(() => active = id);
             },
             icon: const Icon(Icons.add),
-            label: const Text('NEW LIST'),
+            label: const Text('New list'),
           )),
           body: lists.isEmpty
               ? const Center(child: Padding(padding: EdgeInsets.all(30), child: Muted('Make your own lists of skins and accessories: "Next to buy", "Clean skins", a gift list… Add to them from any skin page with Add to Custom.')))
@@ -94,7 +94,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Text('${l['name']}'.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
-                                  Text('${items.length} ITEM${items.length == 1 ? '' : 'S'} · $owned OWNED · ${fmt(total)} VP TO BUY', style: VText.m(9)),
+                                  Text('${items.length} item${items.length == 1 ? '' : 's'} · $owned owned · ${fmt(total)} VP to buy', style: VText.m(9)),
                                 ])),
                                 const Icon(Icons.chevron_right, color: VColors.muted),
                               ]),
@@ -124,7 +124,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
             PopupMenuButton<String>(
               onSelected: (v) async {
                 if (v == 'rename') {
-                  final n = await askText(context, title: 'RENAME LIST', initial: '${cur['name']}');
+                  final n = await askText(context, title: 'Rename list', initial: '${cur['name']}');
                   if (n != null && n.trim().isNotEmpty) saveCustomLists(d, [for (final l in lists) l['id'] == cur['id'] ? {...l, 'name': n.trim()} : l], 'List renamed');
                 } else if (v == 'wish') {
                   final n = d.addAll('wishlist', ids.where((i) => !d.owns(i)));
@@ -133,7 +133,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
                   final n = d.addToPlan(ids.where((i) => !d.owns(i)));
                   if (context.mounted) toast(context, n == 0 ? 'Already in your buying plan' : 'Added $n to your buying plan');
                 } else if (v == 'delete') {
-                  if (await confirm(context, title: 'DELETE ${'${cur['name']}'.toUpperCase()}?', message: 'Only the list is removed, not the items.', ok: 'DELETE', danger: true)) {
+                  if (await confirm(context, title: 'Delete ${'${cur['name']}'.toUpperCase()}?', message: 'Only the list is removed, not the items.', ok: 'Delete', danger: true)) {
                     saveCustomLists(d, lists.where((l) => l['id'] != cur['id']).toList(), 'List deleted');
                     setState(() => active = '');
                   }
@@ -149,12 +149,12 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
           ]),
           floatingActionButton: aboveDock(context, FloatingActionButton.extended(
             onPressed: () async {
-              final picked = await pickItems(context, title: 'ADD TO ${'${cur['name']}'.toUpperCase()}', kinds: const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex', 'bundles'], already: ids.toSet());
+              final picked = await pickItems(context, title: 'Add to ${'${cur['name']}'.toUpperCase()}', kinds: const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex', 'bundles'], already: ids.toSet());
               if (picked == null || picked.isEmpty) return;
               saveItems([...ids, ...picked.where((x) => !ids.contains(x))], 'Added ${picked.length}');
             },
             icon: const Icon(Icons.add),
-            label: const Text('ADD ITEMS'),
+            label: const Text('Add items'),
           )),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
             Row(children: [
@@ -247,7 +247,7 @@ class _AddToCustom extends StatelessWidget {
             leading: Icon(on ? Icons.check_circle : icon, color: on ? VColors.green : VColors.muted),
             title: Text(title, style: VText.b(14, weight: FontWeight.w700)),
             subtitle: Text(sub, style: VText.m(9)),
-            trailing: on ? Text('ADDED', style: VText.m(9, color: VColors.green)) : const Icon(Icons.add, color: VColors.red),
+            trailing: on ? Text('Added', style: VText.m(9, color: VColors.green)) : const Icon(Icons.add, color: VColors.red),
             onTap: tap,
           );
       Widget create(String label, VoidCallback tap) => Align(
@@ -265,7 +265,7 @@ class _AddToCustom extends StatelessWidget {
         if (pick.chroma != null) next['${it.weapon}:chroma'] = pick.chroma;
         if (pick.level != null) next['${it.weapon}:level'] = pick.level;
         if (l == null) {
-          final name = await askText(context, title: 'NEW LOADOUT', hint: 'Main loadout');
+          final name = await askText(context, title: 'New loadout', hint: 'Main loadout');
           if (name == null || name.trim().isEmpty) return;
           d.setRecords('loadouts', [...loadouts, {'id': uid(), 'name': name.trim(), 'items': next}], 'Loadout created');
         } else {
@@ -283,7 +283,7 @@ class _AddToCustom extends StatelessWidget {
         final gun = {'skin': sk.id.toLowerCase(), 'level': lv, 'chroma': ch.toLowerCase()};
         final list = gearPresets(s);
         if (p == null) {
-          final name = await askText(context, title: 'NEW PRESET', initial: 'Preset ${list.length + 1}');
+          final name = await askText(context, title: 'New preset', initial: 'Preset ${list.length + 1}');
           if (name == null || name.trim().isEmpty) return;
           setGearPresets(s, [...list, {'id': uid(), 'name': name.trim(), 'at': DateTime.now().toUtc().toIso8601String(), 'card': '', 'title': '', 'sprays': <dynamic>[], 'guns': {sk.weaponId.toLowerCase(): gun}}]);
         } else {
@@ -295,7 +295,7 @@ class _AddToCustom extends StatelessWidget {
       return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 30), children: [
         ListTile(
           leading: SizedBox(width: 72, child: Art(it, height: 32)),
-          title: Text('ADD ${it.name.toUpperCase()} TO…', style: VText.d(18, weight: FontWeight.w900)),
+          title: Text('Add ${it.name.toUpperCase()} to…', style: VText.d(18, weight: FontWeight.w900)),
           subtitle: Text(priceLabel(d, it), style: VText.m(10, color: VColors.gold)),
         ),
         head('MY LISTS', 'Your own lists of anything'),
@@ -337,7 +337,7 @@ class _AddToCustom extends StatelessWidget {
             showAppToast(n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
           }),
         create('ADD TO PLAN WITH MY OWN PRICE', () async {
-          final v = await askText(context, title: 'MY PRICE FOR ${it.name.toUpperCase()} (VP)', initial: '${customPriceOf(d, it) ?? priceOf(d, it) ?? ''}', number: true, hint: 'Used in plans and totals');
+          final v = await askText(context, title: 'My price for ${it.name.toUpperCase()} (VP)', initial: '${customPriceOf(d, it) ?? priceOf(d, it) ?? ''}', number: true, hint: 'Used in plans and totals');
           if (v == null) return;
           final n = num.tryParse(v.replaceAll(',', '').trim());
           if (n != null && n >= 0) d.setCustomPrice(it.id, n);

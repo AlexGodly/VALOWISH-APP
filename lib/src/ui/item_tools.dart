@@ -227,7 +227,7 @@ class ItemTools extends StatelessWidget {
                 onChanged();
               },
               icon: const Icon(Icons.close, size: 17),
-              label: const Text('CLEAR'),
+              label: const Text('Clear'),
             ),
           ]),
         ],
@@ -275,9 +275,9 @@ class ItemTools extends StatelessWidget {
               decoration: BoxDecoration(gradient: LinearGradient(colors: [color.withValues(alpha: 0.25), VColors.bg]), border: const Border(bottom: BorderSide(color: VColors.line))),
               child: Row(children: [
                 Expanded(child: Text('Filters', style: VText.d(27, weight: FontWeight.w900))),
-                if (f.active > 0) TextButton(onPressed: () => upd(f.clear), child: const Text('CLEAR ALL')),
+                if (f.active > 0) TextButton(onPressed: () => upd(f.clear), child: const Text('Clear all')),
                 const SizedBox(width: 6),
-                FilledButton(onPressed: () => Navigator.pop(c), child: Text('SHOW ${fmt(n)}')),
+                FilledButton(onPressed: () => Navigator.pop(c), child: Text('Show ${fmt(n)}')),
               ]),
             ),
             Expanded(

@@ -105,7 +105,7 @@ class _BundleEditorState extends State<BundleEditor> {
 
       Future<void> setPrice(Item it) async {
         final cur = prices[it.id];
-        final v = await askText(context, title: 'PRICE OF ${it.name.toUpperCase()} (VP)', initial: cur == null ? '' : '$cur', hint: 'Empty = VALOWISH\'s price', number: true);
+        final v = await askText(context, title: 'Price of ${it.name.toUpperCase()} (VP)', initial: cur == null ? '' : '$cur', hint: 'Empty = VALOWISH\'s price', number: true);
         if (v == null) return;
         final n = num.tryParse(v.replaceAll(',', '').trim());
         final next = {...prices};
@@ -119,32 +119,32 @@ class _BundleEditorState extends State<BundleEditor> {
 
       return Scaffold(
         backgroundColor: VColors.bg,
-        appBar: AppBar(title: Text('EDIT ${b.name.toUpperCase()}'), actions: [
+        appBar: AppBar(title: Text('Edit ${b.name.toUpperCase()}'), actions: [
           if (edited || edit.isNotEmpty)
             TextButton(
               onPressed: () async {
-                if (!await confirm(context, title: 'RESET THIS BUNDLE?', message: 'Goes back to the contents and prices VALOWISH found.', ok: 'RESET', danger: true)) return;
+                if (!await confirm(context, title: 'Reset this bundle?', message: 'Goes back to the contents and prices VALOWISH found.', ok: 'Reset', danger: true)) return;
                 save(const [], const {});
               },
-              child: const Text('RESET'),
+              child: const Text('Reset'),
             ),
         ]),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
           Panel(
             accent: VColors.gold,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('PRICES', style: VText.m(10)),
+              Text('Prices', style: VText.m(10)),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: _priceBox('BUNDLE PRICE', custom == null ? 'VALOWISH\'S' : '${fmt(custom)} VP', () async {
-                  final v = await askText(context, title: 'BUNDLE PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                  final v = await askText(context, title: 'Bundle price (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
                   if (v == null) return;
                   final n = num.tryParse(v.replaceAll(',', '').trim());
                   d.setCustomPrice(b.id, n == null || n < 0 ? null : n);
                 })),
                 const SizedBox(width: 8),
                 Expanded(child: _priceBox('PRICE WITHOUT DISCOUNT', base == null ? 'NOT SET' : '${fmt(base)} VP', () async {
-                  final v = await askText(context, title: 'FULL PRICE (VP)', initial: base == null ? '' : '$base', hint: 'Shown struck through · empty = none', number: true);
+                  final v = await askText(context, title: 'Full price (VP)', initial: base == null ? '' : '$base', hint: 'Shown struck through · empty = none', number: true);
                   if (v == null) return;
                   final n = num.tryParse(v.replaceAll(',', '').trim());
                   save(items, with_('base', n == null || n <= 0 ? null : n.round()));
@@ -154,23 +154,23 @@ class _BundleEditorState extends State<BundleEditor> {
               Text(
                 lines.isEmpty
                     ? 'Add items to see what they add up to.'
-                    : 'ITEMS ADD UP TO ${fmt(sum)} VP${unknown > 0 ? ' · $unknown WITHOUT A PRICE' : ''}${custom != null && sum > custom ? ' · BUNDLE SAVES ${fmt(sum - custom)} VP' : ''}',
+                    : 'Items add up to ${fmt(sum)} VP${unknown > 0 ? ' · $unknown WITHOUT A PRICE' : ''}${custom != null && sum > custom ? ' · BUNDLE SAVES ${fmt(sum - custom)} VP' : ''}',
                 style: VText.m(10, color: VColors.text),
               ),
             ]),
           ),
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: Text('CONTENTS · ${items.length}', style: VText.d(20, weight: FontWeight.w900))),
+            Expanded(child: Text('Contents · ${items.length}', style: VText.d(20, weight: FontWeight.w900))),
             FilledButton.icon(
               onPressed: () async {
-                final picked = await pickItems(context, title: 'ADD TO ${b.name.toUpperCase()}', kinds: kBundleKinds, already: items.toSet());
+                final picked = await pickItems(context, title: 'Add to ${b.name.toUpperCase()}', kinds: kBundleKinds, already: items.toSet());
                 if (picked == null || picked.isEmpty) return;
                 final start = edited ? items : [for (final c in widget.current) c.$1];
                 save([...start, ...picked.where((x) => !start.contains(x))], edit);
               },
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('ADD ITEMS'),
+              label: const Text('Add items'),
             ),
           ]),
           const SizedBox(height: 6),
@@ -191,7 +191,7 @@ class _BundleEditorState extends State<BundleEditor> {
                       save([for (final c in widget.current) c.$1], with_('prices', p)..addAll(f.isEmpty ? {} : {'free': f.toList()}));
                     },
                     icon: const Icon(Icons.copy_all, size: 18),
-                    label: const Text('START FROM THESE ITEMS'),
+                    label: const Text('Start from these items'),
                   ),
                 ],
               ]),
@@ -230,11 +230,11 @@ class _BundleEditorState extends State<BundleEditor> {
                           Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                             ActionChip(
                               avatar: const Icon(Icons.sell_outlined, size: 14),
-                              label: Text(free.contains(it.id) ? 'INCLUDED' : priceFor(it.id) == null ? 'SET PRICE' : '${fmt(priceFor(it.id)!)} VP${prices[it.id] is num ? ' · YOURS' : ''}'),
+                              label: Text(free.contains(it.id) ? 'Included' : priceFor(it.id) == null ? 'Set price' : '${fmt(priceFor(it.id)!)} VP${prices[it.id] is num ? ' · Yours' : ''}'),
                               onPressed: () => setPrice(it),
                             ),
                             PremiumChip(
-                              label: const Text('FREE IN BUNDLE'),
+                              label: const Text('Free in bundle'),
                               selected: free.contains(it.id),
                               onSelected: (v) {
                                 final f = {...free};

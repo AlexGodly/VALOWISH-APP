@@ -199,11 +199,11 @@ class _EsportsTab extends StatelessWidget {
     s.catalog.ensure('bundles');
     final re = RegExp(r'\bVCT\b|Champions|Masters|Esports', caseSensitive: false);
     final list = s.catalog.kind('bundles').where((b) => re.hasMatch(b.name)).toList().reversed.toList();
-    if (list.isEmpty) return const Center(child: Muted('Loading the esports collections…'));
+    if (list.isEmpty) return const WaitPlate('Loading the esports collections…');
     final w = MediaQuery.sizeOf(context).width;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
       Row(children: [
-        Text('ESPORTS COLLECTIONS', style: VText.d(22, weight: FontWeight.w900)),
+        Text('Esports collections', style: VText.d(22, weight: FontWeight.w900)),
         const SizedBox(width: 8),
         TagChip('${list.length}', color: VColors.gold),
       ]),
@@ -211,7 +211,7 @@ class _EsportsTab extends StatelessWidget {
       const Muted('Team and event bundles. Tap one for its skins and combined price.', size: 11),
       Align(
         alignment: Alignment.centerLeft,
-        child: TextButton.icon(onPressed: () => openEsports(context), icon: const Icon(Icons.emoji_events_outlined, size: 16), label: const Text('EVERY ESPORTS ITEM, BY TEAM')),
+        child: TextButton.icon(onPressed: () => openEsports(context), icon: const Icon(Icons.emoji_events_outlined, size: 16), label: const Text('Every esports item, by team')),
       ),
       const SizedBox(height: 6),
       GridView.count(
@@ -304,7 +304,7 @@ class _CountdownState extends State<Countdown> {
   @override
   Widget build(BuildContext context) {
     final left = widget.store.left(widget.seconds);
-    if (left <= 0) return Text('ENDED', style: widget.style ?? VText.m(11));
+    if (left <= 0) return Text('Ended', style: widget.style ?? VText.m(11));
     final dd = left ~/ 86400, h = (left % 86400) ~/ 3600, m = (left % 3600) ~/ 60, sec = left % 60;
     String two(int v) => v.toString().padLeft(2, '0');
     return Text('${dd > 0 ? '$dd day${dd == 1 ? '' : 's'} ' : ''}${two(h)}:${two(m)}:${two(sec)}', style: widget.style ?? VText.m(11, color: VColors.text));
@@ -316,7 +316,7 @@ class _BundlesTab extends StatelessWidget {
   final Storefront store;
   @override
   Widget build(BuildContext context) {
-    if (store.bundles.isEmpty) return const Center(child: Muted('No featured bundle in your store right now.'));
+    if (store.bundles.isEmpty) return const Center(child: EmptyPlate('No featured bundle in your store right now.'));
     final s = AppScope.of(context);
     for (final k in const ['bundles', 'buddies', 'sprays', 'playercards', 'playertitles']) {
       s.catalog.ensure(k);
@@ -330,7 +330,7 @@ class _BundlesTab extends StatelessWidget {
           child: Row(children: [
             const Icon(Icons.local_offer, color: VColors.red),
             const SizedBox(width: 10),
-            Expanded(child: Text('STORE SALE · UP TO −${sale.map((b) => b.discount).reduce((a, b) => a > b ? a : b)}%', style: VText.d(18, weight: FontWeight.w900))),
+            Expanded(child: Text('Store sale · up to −${sale.map((b) => b.discount).reduce((a, b) => a > b ? a : b)}%', style: VText.d(18, weight: FontWeight.w900))),
             Countdown(store: store, seconds: sale.first.secondsLeft),
           ]),
         ),
@@ -390,12 +390,12 @@ class _FeaturedCardState extends State<_FeaturedCard> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(item.known ? item.name.toUpperCase() : 'FEATURED BUNDLE', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                  Text(item.known ? item.name.toUpperCase() : 'Featured bundle', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 2),
                   Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     CurrencyAmount(Currency.vp, bundle.price, size: 14, color: VColors.gold),
                     if (bundle.discount > 0) TagChip('−${bundle.discount}%', color: VColors.red, filled: true),
-                    if (lines.isNotEmpty) Text('$owned/${lines.length} OWNED', style: VText.m(10, color: owned == lines.length ? VColors.green : VColors.muted)),
+                    if (lines.isNotEmpty) Text('$owned/${lines.length} owned', style: VText.m(10, color: owned == lines.length ? VColors.green : VColors.muted)),
                     Countdown(store: store, seconds: bundle.secondsLeft),
                   ]),
                 ]),
@@ -421,7 +421,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
               Positioned(
                 left: 12, right: 12, bottom: 10,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: Text(item.known ? item.name.toUpperCase() : 'FEATURED BUNDLE', style: VText.d(26, weight: FontWeight.w900))),
+                  Expanded(child: Text(item.known ? item.name.toUpperCase() : 'Featured bundle', style: VText.d(26, weight: FontWeight.w900))),
                   if (bundle.discount > 0) TagChip('−${bundle.discount}%', color: VColors.red, filled: true),
                 ]),
               ),
@@ -456,7 +456,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
                     style: VText.b(13, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough))),
               Text('${fmt(bundle.price)} VP', style: VText.d(24, color: VColors.gold)),
               const Spacer(),
-              Text('${bundle.items.length} ITEMS', style: VText.m(10)),
+              Text('${bundle.items.length} items', style: VText.m(10)),
             ]),
             const SizedBox(height: 6),
             if (StorePrefs.instance.on('own.bundleExcl') && owned > 0 && owned < lines.length)
@@ -475,7 +475,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
                 Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2),
                     child: LinearProgressIndicator(value: owned / lines.length, minHeight: 5, backgroundColor: VColors.line, color: VColors.green))),
                 const SizedBox(width: 8),
-                Text('$owned / ${lines.length} OWNED', style: VText.m(10)),
+                Text('$owned / ${lines.length} owned', style: VText.m(10)),
               ]),
             ],
             const SizedBox(height: 8),
@@ -509,17 +509,17 @@ class _FeaturedCardState extends State<_FeaturedCard> {
                   final n = d.addAll('wishlist', lines.map((l) => l.$1.id).where((i) => !d.owns(i)));
                   toast(context, n == 0 ? 'Everything is already wishlisted or owned' : 'Added $n to your wishlist');
                 },
-                child: const Text('WISHLIST ALL'),
+                child: const Text('Wishlist all'),
               ),
               d.inReserve(item.id)
-                  ? FilledButton(onPressed: () => d.toggleReserve(item.id, item.name), child: const Text('IN BUNDLE RESERVE'))
-                  : OutlinedButton(onPressed: () => d.toggleReserve(item.id, item.name), child: const Text('BUNDLE RESERVE')),
+                  ? FilledButton(onPressed: () => d.toggleReserve(item.id, item.name), child: const Text('In bundle reserve'))
+                  : OutlinedButton(onPressed: () => d.toggleReserve(item.id, item.name), child: const Text('Bundle reserve')),
               OutlinedButton(
                 onPressed: () {
                   final n = d.addToPlan([item.id]);
                   toast(context, n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
                 },
-                child: const Text('ADD TO PLAN'),
+                child: const Text('Add to plan'),
               ),
             ]),
           ]),
@@ -563,7 +563,7 @@ class _AccessoriesTab extends StatelessWidget {
         }
         return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
           Row(children: [
-            Text('THIS WEEK', style: VText.d(20, weight: FontWeight.w900)),
+            Text('This week', style: VText.d(20, weight: FontWeight.w900)),
             const Spacer(),
             if (store.accessorySecondsLeft != null) Countdown(store: store, seconds: store.accessorySecondsLeft!),
             const StoreDisplayMenu(scope: 'accessories'),
@@ -577,15 +577,15 @@ class _AccessoriesTab extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('${offers.length} OFFER${offers.length == 1 ? '' : 'S'}', style: VText.m(11, color: VColors.text)),
+              Text('${offers.length} offer${offers.length == 1 ? '' : 's'}', style: VText.m(11, color: VColors.text)),
               if (sp.on('store.total')) ...[
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('TOTAL ', style: VText.m(11)),
+                  Text('Total ', style: VText.m(11)),
                   CurrencyAmount(Currency.kingdom, total, size: 15, color: VColors.gold),
                 ]),
                 if (sp.on('own.marks') && toBuy != total)
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('NOT OWNED ', style: VText.m(11)),
+                    Text('Not owned ', style: VText.m(11)),
                     CurrencyAmount(Currency.kingdom, toBuy, size: 15, color: VColors.gold),
                   ]),
               ],
@@ -665,7 +665,7 @@ class _OfferMarks extends StatelessWidget {
           Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.favorite, size: 13, color: VColors.red),
             const SizedBox(width: 3),
-            Text('WISHED', style: VText.m(9, color: VColors.red)),
+            Text('Wished', style: VText.m(9, color: VColors.red)),
           ]),
         if (rate) RatingBadge(id, scope: scope),
       ]),
@@ -731,14 +731,14 @@ class _NightMarketTabState extends State<_NightMarketTab> {
     final w = MediaQuery.sizeOf(context).width;
     if (night.isEmpty) {
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: const [
-        _NightBanner(title: 'NIGHT MARKET', sub: 'Waiting for the next Night Market', ended: true),
+        _NightBanner(title: 'Night market', sub: 'Waiting for the next Night Market', ended: true),
         SizedBox(height: 16),
         Muted('VALOWISH shows your Night Market here as soon as Riot opens it for your account.'),
       ]);
     }
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
       _NightBanner(
-        title: 'NIGHT MARKET',
+        title: 'Night market',
         sub: ended ? 'ENDED · Waiting for the next Night Market' : (left == null ? 'Your six discounted offers' : 'Ends in ${_left(left)}'),
         live: ended || widget.endsAt == null ? null : () => 'Ends in ${_left(widget.endsAt!.difference(DateTime.now()))}',
         ended: ended,
@@ -884,7 +884,7 @@ class _RevealAllButton extends StatelessWidget {
           style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
           onPressed: onPressed,
           icon: const Icon(Icons.auto_awesome, size: 16),
-          label: const Text('REVEAL ALL'),
+          label: const Text('Reveal all'),
         ),
       ),
     );
@@ -968,7 +968,7 @@ class RevealProgress extends StatelessWidget {
         ]),
       ),
       const SizedBox(width: 10),
-      Text('$n / ${keys.length} REVEALED', style: VText.m(10, color: n == keys.length ? color : VColors.muted)),
+      Text('$n / ${keys.length} revealed', style: VText.m(10, color: n == keys.length ? color : VColors.muted)),
     ]);
   }
 }

@@ -113,7 +113,7 @@ class _AddRiot extends StatelessWidget {
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16)),
                 onPressed: () => riotSignIn(context, newAccount: true),
                 icon: const Icon(Icons.person_add_alt_1, size: 20),
-                label: Text('ADD RIOT ACCOUNT', style: VText.d(17, weight: FontWeight.w900, color: Colors.white)),
+                label: Text('Add Riot account', style: VText.d(17, weight: FontWeight.w900, color: Colors.white)),
               ),
             ]),
           ),

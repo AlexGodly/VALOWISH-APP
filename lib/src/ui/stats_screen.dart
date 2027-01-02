@@ -141,7 +141,7 @@ class _StatsScreenState extends State<StatsScreen> {
         final pad = EdgeInsets.fromLTRB(16, 8, 16, phone ? 140 : 40);
         if (a == null || !s.data.isRiotProfile) {
           return ListView(padding: pad, children: [
-            const ScreenTitle('ADVANCED STATS', eyebrow: 'LIKE TRACKER.GG'),
+            const ScreenTitle('Advanced stats', eyebrow: 'LIKE TRACKER.GG'),
             Panel(
               accent: VColors.red,
               child: Text(a == null ? 'Add a Riot account (Riot → Accounts) to see your stats.' : 'Switch to a Riot account to see its stats.', style: VText.b(13)),
@@ -151,7 +151,7 @@ class _StatsScreenState extends State<StatsScreen> {
         _ensureLoaded(s);
         final actId = _actId(a);
         return ListView(padding: pad, children: [
-          ScreenTitle('ADVANCED STATS', eyebrow: a.riotId.toUpperCase()),
+          ScreenTitle('Advanced stats', eyebrow: a.riotId.toUpperCase()),
           CutTabs(
             tabs: const [('riot', 'VALOWISH (from Riot)'), ('tracker', 'tracker.gg')],
             value: source,
@@ -179,7 +179,7 @@ class _StatsScreenState extends State<StatsScreen> {
       padding: const EdgeInsets.all(10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          SizedBox(width: 40, child: Text('MODE', style: VText.m(9))),
+          SizedBox(width: 40, child: Text('Mode', style: VText.m(9))),
           Expanded(
             child: SizedBox(
               height: 36,
@@ -204,7 +204,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ]),
         const SizedBox(height: 6),
         Row(children: [
-          SizedBox(width: 40, child: Text('ACT', style: VText.m(9))),
+          SizedBox(width: 40, child: Text('Act', style: VText.m(9))),
           Expanded(
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
@@ -428,13 +428,13 @@ class _StatsScreenState extends State<StatsScreen> {
       OutlinedButton.icon(
         onPressed: cs.busy ? null : () => cs.load(s.riot, mode, weaponName: (id) => _weaponName(s, id)),
         icon: const Icon(Icons.refresh, size: 18),
-        label: const Text('CHECK FOR NEW MATCHES'),
+        label: const Text('Check for new matches'),
       ),
       if (cs.hasMore(a.puuid, mode))
         OutlinedButton.icon(
           onPressed: cs.busy ? null : () => cs.load(s.riot, mode, older: true, weaponName: (id) => _weaponName(s, id)),
           icon: const Icon(Icons.history, size: 18),
-          label: const Text('LOAD 20 OLDER MATCHES'),
+          label: const Text('Load 20 older matches'),
         ),
     ]);
   }
@@ -624,16 +624,16 @@ class _StatsScreenState extends State<StatsScreen> {
         accent: VColors.red,
         child: Wrap(spacing: 28, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.end, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('TIME IN VALORANT', style: VText.m(10)),
+            Text('Time in VALORANT', style: VText.m(10)),
             Text(hrs(total), style: VText.d(44, weight: FontWeight.w900)),
           ]),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('MATCHES', style: VText.m(10)),
+            Text('Matches', style: VText.m(10)),
             Text('${all.length}', style: VText.d(28, weight: FontWeight.w900)),
           ]),
           if (all.isNotEmpty)
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('AVERAGE MATCH', style: VText.m(10)),
+              Text('Average match', style: VText.m(10)),
               Text(hrs(total ~/ all.length), style: VText.d(28, weight: FontWeight.w900)),
             ]),
           if (first != null) Muted('Since ${_day(first)} ${first.year}', size: 12),
@@ -652,7 +652,7 @@ class _StatsScreenState extends State<StatsScreen> {
           OutlinedButton.icon(
             onPressed: cs.busy ? null : () => _loadAll(s),
             icon: const Icon(Icons.all_inclusive, size: 18),
-            label: const Text('LOAD MY WHOLE MATCH HISTORY'),
+            label: const Text('Load my whole match history'),
           ),
           if (cs.busy) Muted(cs.progress, size: 11),
         ]),
@@ -828,7 +828,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     const Spacer(),
                     ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: e.value.winRate, minHeight: 5, backgroundColor: const VColor(0x55FFFFFF), color: VColors.green)),
                     const SizedBox(height: 6),
-                    Text('ATK ${_pct(e.value.attackWins, e.value.attackRounds)} · DEF ${_pct(e.value.defenseWins, e.value.defenseRounds)} · K/D ${e.value.kd.toStringAsFixed(2)} · ACS ${e.value.acs.toStringAsFixed(0)}',
+                    Text('Atk ${_pct(e.value.attackWins, e.value.attackRounds)} · def ${_pct(e.value.defenseWins, e.value.defenseRounds)} · k/d ${e.value.kd.toStringAsFixed(2)} · ACS ${e.value.acs.toStringAsFixed(0)}',
                         style: VText.b(11, color: VColors.text)),
                   ]),
                 ),
@@ -1011,7 +1011,7 @@ class _StatsScreenState extends State<StatsScreen> {
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text('TRACKER.GG · ${_modeName(mode).toUpperCase()} · ${actName.toUpperCase()}', style: VText.d(18, weight: FontWeight.w900))),
+            Expanded(child: Text('Tracker.gg · ${_modeName(mode).toUpperCase()} · ${actName.toUpperCase()}', style: VText.d(18, weight: FontWeight.w900))),
             if (prof != null) Muted('Updated ${_ago(prof.at)}', size: 11),
           ]),
           const SizedBox(height: 4),
@@ -1028,14 +1028,14 @@ class _StatsScreenState extends State<StatsScreen> {
               FilledButton.icon(
                 onPressed: () => _connect(context, a, actId),
                 icon: Icon(prof == null ? Icons.download : Icons.refresh, size: 18),
-                label: Text(prof == null ? 'GET FROM TRACKER.GG' : 'UPDATE'),
+                label: Text(prof == null ? 'Get from tracker.gg' : 'Update'),
               ),
             OutlinedButton.icon(
               onPressed: () => launchUrl(Uri.parse(TrackerGg.profileUrl(a.riotId)), mode: LaunchMode.externalApplication),
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: const Text('OPEN ON TRACKER.GG'),
+              label: const Text('Open on tracker.gg'),
             ),
-            if (tg.connected(a.puuid)) TextButton(onPressed: () => tg.forget(a.puuid), child: const Text('DISCONNECT')),
+            if (tg.connected(a.puuid)) TextButton(onPressed: () => tg.forget(a.puuid), child: const Text('Disconnect')),
           ]),
           if (kIsWeb) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Getting new numbers needs the VALOWISH app: browsers don\'t let one site read another.', size: 11)),
         ]),
@@ -1160,7 +1160,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final avg = _avgScore(p);
     return [
       if (avg != null) ...[
-        Panel(child: _ScoreBadge(score: avg, label: 'TRACKER SCORE · AVERAGE OF ${p.matches.length} MATCHES', top: '')),
+        Panel(child: _ScoreBadge(score: avg, label: 'Tracker score · average of ${p.matches.length} matches', top: '')),
         const SizedBox(height: 12),
       ],
       _Section('Performance over your matches', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1610,7 +1610,7 @@ class _TrackerPageState extends State<_TrackerPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text('TRACKER.GG · ${widget.riotId}')),
+        appBar: AppBar(title: Text('Tracker.gg · ${widget.riotId}')),
         body: Column(children: [
           Container(width: double.infinity, color: VColors.panel2, padding: const EdgeInsets.all(12), child: Text(_note, style: VText.b(12))),
           Expanded(

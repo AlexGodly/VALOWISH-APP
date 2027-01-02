@@ -25,7 +25,7 @@ class StrategyScreen extends StatelessWidget {
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('PURCHASE RULES'),
+          title: const Text('Purchase rules'),
           bottom: const PremiumTabBar(tabs: [
             ('Presets', Icons.bookmarks_outlined),
             ('Weapons', Icons.gps_fixed),
@@ -202,7 +202,7 @@ void _move(List list, int i, int dir) {
 
 List<Widget> _presetsTab(BuildContext context, AppData d, Map<String, dynamic> p) {
   Future<void> rename() async {
-    final v = await askText(context, title: 'RENAME STRATEGY', initial: p['name'] as String);
+    final v = await askText(context, title: 'Rename strategy', initial: p['name'] as String);
     if (v != null && v.trim().isNotEmpty) d.setPresetPath('name', v.trim().length > 60 ? v.trim().substring(0, 60) : v.trim());
   }
 
@@ -246,20 +246,20 @@ List<Widget> _presetsTab(BuildContext context, AppData d, Map<String, dynamic> p
         OutlinedButton(onPressed: () {
           final np = eng.wishlistFirst()..['name'] = d.uniquePresetName('Wishlist First');
           d.addPreset(np);
-        }, child: const Text('+ WISHLIST FIRST')),
+        }, child: const Text('+ Wishlist first')),
         OutlinedButton(onPressed: () {
           final np = eng.blankPreset()..['name'] = d.uniquePresetName('Custom Strategy');
           d.addPreset(np);
-        }, child: const Text('+ BLANK')),
+        }, child: const Text('+ Blank')),
         OutlinedButton(onPressed: () {
           final np = eng.deepCopy(p) as Map<String, dynamic>;
           np['id'] = eng.uid();
           np['name'] = d.uniquePresetName('${p['name']} Copy');
           d.addPreset(np);
-        }, child: const Text('DUPLICATE')),
-        OutlinedButton(onPressed: rename, child: const Text('RENAME')),
+        }, child: const Text('Duplicate')),
+        OutlinedButton(onPressed: rename, child: const Text('Rename')),
         OutlinedButton(onPressed: () async {
-          final ok = await confirm(context, title: 'RESET “${p['name']}”?', ok: 'RESET',
+          final ok = await confirm(context, title: 'Reset “${p['name']}”?', ok: 'Reset',
               message: 'Restores the ${p['template'] == 'wishlist-first' ? 'Wishlist First' : 'blank'} defaults for this preset. Your wishlist, Locker and other presets are not touched.');
           if (!ok) return;
           d.editPreset((x) {
@@ -270,15 +270,15 @@ List<Widget> _presetsTab(BuildContext context, AppData d, Map<String, dynamic> p
               ..addAll(def)
               ..addAll(keep);
           });
-        }, child: const Text('RESET')),
+        }, child: const Text('Reset')),
         if (d.presets.length > 1)
           OutlinedButton(onPressed: () async {
-            if (await confirm(context, title: 'DELETE “${p['name']}”?', ok: 'DELETE', message: 'Removes this strategy preset. Your wishlist and Locker are not affected.')) {
+            if (await confirm(context, title: 'Delete “${p['name']}”?', ok: 'Delete', message: 'Removes this strategy preset. Your wishlist and Locker are not affected.')) {
               d.deleteActivePreset();
             }
-          }, child: const Text('DELETE', style: TextStyle(color: VColors.red))),
-        OutlinedButton(onPressed: exportRules, child: const Text('COPY RULES')),
-        OutlinedButton(onPressed: importRules, child: const Text('PASTE RULES')),
+          }, child: const Text('Delete', style: TextStyle(color: VColors.red))),
+        OutlinedButton(onPressed: exportRules, child: const Text('Copy rules')),
+        OutlinedButton(onPressed: importRules, child: const Text('Paste rules')),
       ]),
     ])),
     const SizedBox(height: 14),
@@ -302,7 +302,7 @@ List<Widget> _weaponsTab(BuildContext context, AppData d, Map<String, dynamic> p
       const Eyebrow('weapon priorities'),
       _switch(d, 'weapons.enabled', w['enabled'] == true, 'Use weapon priorities'),
       _grid([
-        _dropdown(d, 'weapons.mode', w['mode'] as String, [['relative', 'Relative — rank boost'], ['absolute', 'Absolute — higher group first']], label: 'HOW GROUPS COUNT'),
+        _dropdown(d, 'weapons.mode', w['mode'] as String, [['relative', 'Relative — rank boost'], ['absolute', 'Absolute — higher group first']], label: 'How groups count'),
         if (w['mode'] == 'relative') _numField(d, 'weapons.step', w['step'] as num, 'RANK BOOST PER GROUP LEVEL'),
       ]),
       const SizedBox(height: 6),
@@ -338,7 +338,7 @@ List<Widget> _weaponsTab(BuildContext context, AppData d, Map<String, dynamic> p
         x['weapons']['enabled'] = true;
       }),
       icon: const Icon(Icons.add),
-      label: const Text('WEAPON GROUP'),
+      label: const Text('Weapon group'),
     ),
   ];
 }
@@ -358,7 +358,7 @@ List<Widget> _limitsTab(BuildContext context, AppData d, Map<String, dynamic> p)
       const Eyebrow('recommendation thresholds'),
       const SizedBox(height: 8),
       _grid([
-        _dropdown(d, 'thresholds.scope', t['scope'] as String, [['weapon', 'Within each weapon'], ['overall', 'Across your whole list']], label: 'RANKS ARE COUNTED'),
+        _dropdown(d, 'thresholds.scope', t['scope'] as String, [['weapon', 'Within each weapon'], ['overall', 'Across your whole list']], label: 'Ranks are counted'),
         _numField(d, 'thresholds.buy', t['buy'] as num, 'BUY NOW = TOP'),
         _numField(d, 'thresholds.high', t['high'] as num, 'HIGH PRIORITY = TOP'),
         _numField(d, 'thresholds.consider', t['consider'] as num, 'CONSIDER = TOP'),
@@ -375,7 +375,7 @@ List<Widget> _limitsTab(BuildContext context, AppData d, Map<String, dynamic> p)
           key: const ValueKey('vp-balance'),
           initial: eng.fmtPlain(d.vp),
           number: true,
-          label: 'CURRENT VP BALANCE',
+          label: 'Current VP balance',
           onCommit: (v) {
             final n = num.tryParse(v.replaceAll(',', '').trim());
             if (n != null && n >= 0) d.setVp(n);
@@ -407,12 +407,12 @@ List<Widget> _rulesTab(BuildContext context, AppData d, Map<String, dynamic> p) 
       const Eyebrow('custom rules'),
       const SizedBox(height: 8),
       _dropdown(d, 'conflict', p['conflict'] as String,
-          [['first', 'The highest rule in the list wins'], ['strictest', 'The strictest result wins']], label: 'WHEN SEVERAL RULES MATCH'),
+          [['first', 'The highest rule in the list wins'], ['strictest', 'The strictest result wins']], label: 'When several rules match'),
       const SizedBox(height: 6),
       const Muted('Rules run after ranks, limits and phases, so they can override them. Raise/Lower priority rules adjust ranks first and stack. Budget limits still apply to whatever a rule recommends.', size: 11),
     ])),
     const SizedBox(height: 12),
-    if (rules.isEmpty) const Muted('No custom rules yet.'),
+    if (rules.isEmpty) const EmptyPlate('No custom rules yet.'),
     for (var i = 0; i < rules.length; i++) ...[
       _ruleCard(d, rules[i], i, rules.length, fields),
       const SizedBox(height: 8),
@@ -424,7 +424,7 @@ List<Widget> _rulesTab(BuildContext context, AppData d, Map<String, dynamic> p) 
           'conditions': [{'field': 'weapon', 'op': 'is', 'value': 'Vandal'}], 'action': {'type': 'consider', 'amount': 1}});
       }),
       icon: const Icon(Icons.add),
-      label: const Text('RULE'),
+      label: const Text('Rule'),
     ),
   ];
 }
@@ -458,9 +458,9 @@ Widget _ruleCard(AppData d, Map r, int i, int n, List<List<String>> fields) {
           onDelete: () => d.editPreset((x) => (x['rules'] as List).removeAt(i)),
         )),
         Row(children: [
-          const Text('IF ', style: TextStyle(fontWeight: FontWeight.w800)),
+          const Text('If ', style: TextStyle(fontWeight: FontWeight.w800)),
           SizedBox(width: 110, child: _dropdown(d, 'rules.$i.match', r['match'] as String, [['all', 'ALL'], ['any', 'ANY']])),
-          const Text('  OF THESE ARE TRUE', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+          const Text('  Of these are true', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
         ]),
         const SizedBox(height: 8),
         for (var j = 0; j < conds.length; j++) ...[
@@ -470,11 +470,11 @@ Widget _ruleCard(AppData d, Map r, int i, int n, List<List<String>> fields) {
         TextButton.icon(
           onPressed: () => d.editPreset((x) => ((x['rules'] as List)[i]['conditions'] as List).add({'field': 'price', 'op': 'lte', 'value': '1775'})),
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('CONDITION'),
+          label: const Text('Condition'),
         ),
         const SizedBox(height: 4),
         Row(children: [
-          const Text('THEN ', style: TextStyle(fontWeight: FontWeight.w800)),
+          const Text('Then ', style: TextStyle(fontWeight: FontWeight.w800)),
           Expanded(child: _dropdown(d, 'rules.$i.action.type', type, eng.kActions)),
           if (type == 'boost' || type == 'lower') ...[
             const SizedBox(width: 8),
@@ -540,7 +540,7 @@ List<Widget> _phasesTab(BuildContext context, AppScope s, Map<String, dynamic> p
       _switch(d, 'phases.enabled', ph['enabled'] == true, 'Use purchase phases'),
       _switch(d, 'phases.autoAdvance', ph['autoAdvance'] == true, 'Move to the next phase automatically', 'When a phase completes, the next enabled one starts'),
       if (ph['autoAdvance'] != true && list.any((x) => x['enabled'] == true))
-        _dropdown(d, 'phases.activeId', act?.id ?? '', [for (final x in list.where((x) => x['enabled'] == true)) [x['id'] as String, x['name'] as String]], label: 'ACTIVE PHASE'),
+        _dropdown(d, 'phases.activeId', act?.id ?? '', [for (final x in list.where((x) => x['enabled'] == true)) [x['id'] as String, x['name'] as String]], label: 'Active phase'),
       const SizedBox(height: 6),
       const Muted('Completion is checked against your Locker (what you own). A phase with no weapons or skins covers everything.', size: 11),
     ])),
@@ -556,7 +556,7 @@ List<Widget> _phasesTab(BuildContext context, AppScope s, Map<String, dynamic> p
         x['phases']['enabled'] = true;
       }),
       icon: const Icon(Icons.add),
-      label: const Text('PHASE'),
+      label: const Text('Phase'),
     ),
   ];
 }
@@ -584,8 +584,8 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
           Switch(value: x['enabled'] == true, onChanged: (v) => d.setPresetPath('phases.list.$i.enabled', v)),
         ]),
         Row(children: [
-          if (active) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('ACTIVE', VColor(0xFF3FA34D), small: true)),
-          if (st?.complete == true) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('✓ COMPLETE', VColor(0xFF508A87), small: true)),
+          if (active) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('Active', VColor(0xFF3FA34D), small: true)),
+          if (st?.complete == true) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('✓ Complete', VColor(0xFF508A87), small: true)),
           Expanded(child: Muted(status, size: 11)),
           _moveButtons(
             up: i == 0 ? null : () => d.editPreset((p) => _move(p['phases']['list'] as List, i, -1)),
@@ -598,13 +598,13 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
         const SizedBox(height: 8),
         _grid([
           _dropdown(d, 'phases.list.$i.condition', x['condition'] as String,
-              [['all', 'When every target skin is owned'], ['count', 'After owning a number of skins'], ['manual', 'Never on its own']], label: 'COMPLETES'),
+              [['all', 'When every target skin is owned'], ['count', 'After owning a number of skins'], ['manual', 'Never on its own']], label: 'Completes'),
           if (x['condition'] == 'count') _numField(d, 'phases.list.$i.count', x['count'] as num, 'HOW MANY'),
           _dropdown(d, 'phases.list.$i.outside', x['outside'] as String,
-              [['skip', 'Skip them'], ['consider', 'Cap them at CONSIDER'], ['allow', 'No effect']], label: 'SKINS OUTSIDE THIS PHASE'),
+              [['skip', 'Skip them'], ['consider', 'Cap them at CONSIDER'], ['allow', 'No effect']], label: 'Skins outside this phase'),
         ]),
         const SizedBox(height: 10),
-        const Text('WEAPONS IN THIS PHASE', style: TextStyle(fontSize: 11, letterSpacing: 1, color: VColors.muted)),
+        const Text('Weapons in this phase', style: TextStyle(fontSize: 11, letterSpacing: 1, color: VColors.muted)),
         const SizedBox(height: 4),
         _weaponChips(s.catalog.weapons, (x['weapons'] as List).cast<String>(), (wp) => d.editPreset((p) {
               final ph = (p['phases']['list'] as List)[i] as Map;
@@ -626,10 +626,10 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
             ),
           ActionChip(
             avatar: const Icon(Icons.add, size: 16),
-            label: const Text('ADD SKIN', style: TextStyle(fontSize: 11)),
+            label: const Text('Add skin', style: TextStyle(fontSize: 11)),
             onPressed: () async {
               final ph0 = x['skins'] as List? ?? const [];
-              final picked = await pickItems(context, title: 'ADD TO ${(x['name'] as String).toUpperCase()}', kinds: const ['skins'], already: {for (final v in ph0) '$v'});
+              final picked = await pickItems(context, title: 'Add to ${(x['name'] as String).toUpperCase()}', kinds: const ['skins'], already: {for (final v in ph0) '$v'});
               if (picked == null || picked.isEmpty) return;
               d.editPreset((p) {
                 final ph = (p['phases']['list'] as List)[i] as Map;

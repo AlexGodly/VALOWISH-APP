@@ -27,7 +27,7 @@ class StreakAlertSwitches extends StatelessWidget {
             Row(children: [
               const Icon(Icons.notifications_active_outlined, color: VColors.amber, size: 20),
               const SizedBox(width: 8),
-              Text('STREAK REMINDERS', style: VText.d(16, weight: FontWeight.w900)),
+              Text('Streak reminders', style: VText.d(16, weight: FontWeight.w900)),
             ]),
             const SizedBox(height: 2),
             const Muted('A reminder in the evening when a streak is going and you haven\'t kept it up today.', size: 11),

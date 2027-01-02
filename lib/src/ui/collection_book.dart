@@ -45,7 +45,7 @@ class _PageBarControlState extends State<PageBarControl> {
       Row(children: [
         b(Icons.first_page, 'First page', 0),
         b(Icons.chevron_left, 'Previous page', p - 1),
-        Expanded(child: Text(widget.label?.call(shown) ?? 'PAGE ${shown + 1} OF ${last + 1}', textAlign: TextAlign.center, style: VText.d(17, weight: FontWeight.w900, color: widget.color))),
+        Expanded(child: Text(widget.label?.call(shown) ?? 'Page ${shown + 1} of ${last + 1}', textAlign: TextAlign.center, style: VText.d(17, weight: FontWeight.w900, color: widget.color))),
         b(Icons.chevron_right, 'Next page', p + 1),
         b(Icons.last_page, 'Last page', last),
       ]),

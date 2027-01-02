@@ -110,7 +110,7 @@ class _UpdateWindowState extends State<_UpdateWindow> {
                 ),
                 const SizedBox(width: 14),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('UPDATE AVAILABLE', style: VText.m(10, color: VColors.red)),
+                  Text('Update available', style: VText.m(10, color: VColors.red)),
                   Text(u.latestName.isEmpty ? 'New version' : u.latestName.toUpperCase(), style: VText.d(24, weight: FontWeight.w900)),
                   const SizedBox(height: 4),
                   Row(children: [
@@ -149,7 +149,7 @@ class _UpdateWindowState extends State<_UpdateWindow> {
                   ],
                   if (u.installError.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(u.installError, style: VText.b(12, color: VColors.red))),
                   Row(children: [
-                    Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), child: const Text('LATER'))),
+                    Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), child: const Text('Later'))),
                     const SizedBox(width: 10),
                     Expanded(
                       flex: 2,
@@ -166,7 +166,7 @@ class _UpdateWindowState extends State<_UpdateWindow> {
                                 }
                               },
                         icon: const Icon(Icons.system_update_alt),
-                        label: Text(widget.android && u.asset.isNotEmpty ? 'UPDATE NOW' : 'DOWNLOAD'),
+                        label: Text(widget.android && u.asset.isNotEmpty ? 'Update now' : 'Download'),
                       ),
                     ),
                   ]),

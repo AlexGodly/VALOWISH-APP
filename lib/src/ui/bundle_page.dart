@@ -170,10 +170,10 @@ class BundlePage extends StatelessWidget {
                       Text('${fmt(c.baseTotal!)} VP', style: VText.b(12, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
                     Text(price != null ? '${fmt(price)} VP' : (sum > 0 ? '${fmt(sum)} VP' : 'Price unknown'),
                         style: VText.d(24, color: price != null || sum > 0 ? VColors.gold : VColors.muted)),
-                    if (price == null && sum > 0) Text('ITEMS ADDED UP', style: VText.m(9)),
+                    if (price == null && sum > 0) Text('Items added up', style: VText.m(9)),
                     if (price != null && c.baseTotal != null && c.baseTotal! > price)
-                      Text('−${((1 - price / c.baseTotal!) * 100).round()}% · SAVE ${fmt(c.baseTotal! - price)} VP', style: VText.m(10, color: VColors.green)),
-                    if (custom == null && price != null && !c.confirmed) Text('PRICE FROM THE BUNDLE LIST', style: VText.m(8)),
+                      Text('−${((1 - price / c.baseTotal!) * 100).round()}% · save ${fmt(c.baseTotal! - price)} VP', style: VText.m(10, color: VColors.green)),
+                    if (custom == null && price != null && !c.confirmed) Text('Price from the bundle list', style: VText.m(8)),
                     if (custom == null && c.confirmed && !c.edited) Text("RIOT'S OWN CONTENTS AND PRICES", style: VText.m(8, color: VColors.green)),
                   ]),
                 ]),
@@ -194,7 +194,7 @@ class BundlePage extends StatelessWidget {
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(42)),
                     onPressed: () => openBundleEditor(context, b, current: [for (final l in c.lines) (l.item.id, l.included ? l.basePrice : l.price, l.included)]),
                     icon: const Icon(Icons.edit_note),
-                    label: Text(c.edited ? 'EDIT BUNDLE · EDITED' : 'EDIT BUNDLE'),
+                    label: Text(c.edited ? 'Edit bundle · edited' : 'Edit bundle'),
                   ),
                 ],
                 if (!c.confirmed && c.lines.isNotEmpty) ...[
@@ -204,7 +204,7 @@ class BundlePage extends StatelessWidget {
                 const SizedBox(height: 12),
                 if (ids.isNotEmpty) ...[
                   Row(children: [
-                    Text('COLLECTED', style: VText.m(10)),
+                    Text('Collected', style: VText.m(10)),
                     const Spacer(),
                     Text('$ownedCount / ${ids.length}', style: VText.d(16, weight: FontWeight.w800)),
                   ]),
@@ -219,7 +219,7 @@ class BundlePage extends StatelessWidget {
                   if (ids.isNotEmpty)
                     OutlinedButton.icon(
                       icon: const Icon(Icons.favorite_border, size: 18),
-                      label: const Text('WISHLIST ALL'),
+                      label: const Text('Wishlist all'),
                       onPressed: () {
                         final n = d.addAll('wishlist', ids.where((i) => !d.owns(i)));
                         toast(context, n == 0 ? 'Everything is already wishlisted or owned' : 'Added $n to your wishlist');
@@ -228,19 +228,19 @@ class BundlePage extends StatelessWidget {
                   if (ids.isNotEmpty && !lockerLocked(s))
                     OutlinedButton.icon(
                       icon: const Icon(Icons.check, size: 18),
-                      label: const Text('MARK ALL OWNED'),
+                      label: const Text('Mark all owned'),
                       onPressed: () async {
-                        if (!await confirm(context, title: 'MARK ALL OWNED?', message: 'Adds every item of ${b.name} to your Locker.', ok: 'MARK OWNED')) return;
+                        if (!await confirm(context, title: 'Mark all owned?', message: 'Adds every item of ${b.name} to your Locker.', ok: 'Mark owned')) return;
                         final n = d.addAll('owned', ids);
                         if (context.mounted) toast(context, n == 0 ? 'You already own all of it' : 'Marked $n as owned');
                       },
                     ),
                   d.inReserve(b.id)
-                      ? FilledButton.icon(icon: const Icon(Icons.savings, size: 18), label: const Text('IN BUNDLE RESERVE'), onPressed: () => d.toggleReserve(b.id, b.name))
-                      : OutlinedButton.icon(icon: const Icon(Icons.savings_outlined, size: 18), label: const Text('ADD TO BUNDLE RESERVE'), onPressed: () => d.toggleReserve(b.id, b.name)),
+                      ? FilledButton.icon(icon: const Icon(Icons.savings, size: 18), label: const Text('In bundle reserve'), onPressed: () => d.toggleReserve(b.id, b.name))
+                      : OutlinedButton.icon(icon: const Icon(Icons.savings_outlined, size: 18), label: const Text('Add to bundle reserve'), onPressed: () => d.toggleReserve(b.id, b.name)),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.playlist_add, size: 18),
-                    label: const Text('ADD TO PLAN'),
+                    label: const Text('Add to plan'),
                     onPressed: () {
                       final n = d.addToPlan([b.id]);
                       toast(context, n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
@@ -248,9 +248,9 @@ class BundlePage extends StatelessWidget {
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.edit, size: 18),
-                    label: Text(custom != null ? 'MY PRICE ${fmt(custom)}' : 'SET BUNDLE PRICE'),
+                    label: Text(custom != null ? 'My price ${fmt(custom)}' : 'Set bundle price'),
                     onPressed: () async {
-                      final v = await askText(context, title: 'BUNDLE PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                      final v = await askText(context, title: 'Bundle price (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
                       if (v == null) return;
                       d.setCustomPrice(b.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
                     },
@@ -258,13 +258,13 @@ class BundlePage extends StatelessWidget {
                 ]),
                 if (skins.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  Text('${skins.length} SKIN${skins.length == 1 ? '' : 'S'}', style: VText.d(18, weight: FontWeight.w900)),
+                  Text('${skins.length} skin${skins.length == 1 ? '' : 's'}', style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 8),
                   _grid(context, skins, 2, 1.05),
                 ],
                 if (acc.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  Text('${acc.length} ACCESSOR${acc.length == 1 ? 'Y' : 'IES'}', style: VText.d(18, weight: FontWeight.w900)),
+                  Text('${acc.length} accessor${acc.length == 1 ? 'y' : 'ies'}', style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 8),
                   _grid(context, acc, 2, 1.05),
                 ],
@@ -356,7 +356,7 @@ class _OwnedBundlesPageState extends State<OwnedBundlesPage> {
       }
       rows.sort((x, y) => (y.$3 / y.$2.length).compareTo(x.$3 / x.$2.length));
       return Scaffold(
-        appBar: AppBar(title: Text('BUNDLES (${rows.length})')),
+        appBar: AppBar(title: Text('Bundles (${rows.length})')),
         body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
           TextField(
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search bundles', isDense: true),
@@ -368,7 +368,7 @@ class _OwnedBundlesPageState extends State<OwnedBundlesPage> {
               PremiumChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
           ]),
           const SizedBox(height: 10),
-          if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No bundles here.'))),
+          if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: EmptyPlate('No bundles here.'))),
           for (final r in rows)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),

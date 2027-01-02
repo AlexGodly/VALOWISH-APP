@@ -133,7 +133,7 @@ class _SkinPageState extends State<SkinPage> {
         tooltip: 'Compare',
         icon: const Icon(Icons.compare_arrows),
         onPressed: () async {
-          final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2, weapon: it.weapon, already: {it.id});
+          final other = await pickItems(context, title: 'Compare with', kinds: const ['skins'], max: 2, weapon: it.weapon, already: {it.id});
           if (other != null && other.isNotEmpty && context.mounted) openCompare(context, [it.id, ...other]);
         },
       );
@@ -174,13 +174,13 @@ class _SkinPageState extends State<SkinPage> {
                     final all = book.rpToMax(it) ?? 0;
                     return Tooltip(
                       message: '${book.rpVariants ? 'Levels and variants' : 'Levels only'}${book.rpEstimated(it) ? ' · standard costs (10 RP a level, 15 RP a variant) until Riot\'s price list is read' : ' · Riot\'s prices'}',
-                      child: Text('${book.rpEstimated(it) ? '≈ ' : ''}${fmt(left)} RP TO MAX${owned && left < all ? ' · ${fmt(all - left)} DONE' : ''}', style: VText.m(10, color: VColors.text)),
+                      child: Text('${book.rpEstimated(it) ? '≈ ' : ''}${fmt(left)} RP to max${owned && left < all ? ' · ${fmt(all - left)} done' : ''}', style: VText.m(10, color: VColors.text)),
                     );
                   }),
               ]),
               if (it.chromas.length > 1) ...[
                 const SizedBox(height: 18),
-                Text('VARIANTS', style: VText.d(18, weight: FontWeight.w900)),
+                Text('Variants', style: VText.d(18, weight: FontWeight.w900)),
                 const Muted('Unlocked at the last upgrade level', size: 11),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -210,13 +210,13 @@ class _SkinPageState extends State<SkinPage> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Row(children: [
                     Expanded(child: Text(ch.name, style: VText.b(12, color: VColors.muted))),
-                    if (ch.video.isNotEmpty) TextButton.icon(onPressed: () => playVideo(context, ch.video, title: ch.name), icon: const Icon(Icons.play_arrow), label: const Text('PLAY')),
+                    if (ch.video.isNotEmpty) TextButton.icon(onPressed: () => playVideo(context, ch.video, title: ch.name), icon: const Icon(Icons.play_arrow), label: const Text('Play')),
                   ]),
                 ),
               ],
               if (it.levelInfo.length > 1 || it.levelInfo.any((l) => l.video.isNotEmpty)) ...[
                 const SizedBox(height: 18),
-                Text('UPGRADE LEVELS', style: VText.d(18, weight: FontWeight.w900)),
+                Text('Upgrade levels', style: VText.d(18, weight: FontWeight.w900)),
                 const SizedBox(height: 6),
                 for (var i = 0; i < it.levelInfo.length; i++)
                   Padding(
@@ -226,7 +226,7 @@ class _SkinPageState extends State<SkinPage> {
                       child: Row(children: [
                         SizedBox(width: 30, child: Text('${i + 1}', style: VText.d(22, color: c, weight: FontWeight.w900))),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('LEVEL ${i + 1}', style: VText.d(16, weight: FontWeight.w800)),
+                          Text('Level ${i + 1}', style: VText.d(16, weight: FontWeight.w800)),
                           Muted(_levelKind(it.levelInfo[i].kind, i), size: 11),
                         ])),
                         if (it.levelInfo[i].video.isNotEmpty)
@@ -257,9 +257,9 @@ class _SkinPageState extends State<SkinPage> {
                 if (!owned) _toggle(d, 'priority', it.id, 'IN PRIORITY', 'ADD TO PRIORITY', Icons.format_list_numbered),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.edit, size: 18),
-                  label: Text(custom != null ? 'MY PRICE ${fmt(custom)}' : 'SET MY PRICE'),
+                  label: Text(custom != null ? 'My price ${fmt(custom)}' : 'Set my price'),
                   onPressed: () async {
-                    final v = await askText(context, title: 'YOUR PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                    final v = await askText(context, title: 'Your price (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
                     if (v == null) return;
                     d.setCustomPrice(it.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
                   },
@@ -269,7 +269,7 @@ class _SkinPageState extends State<SkinPage> {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
                   icon: const Icon(Icons.playlist_add, size: 18),
-                  label: const Text('ADD TO PLAN'),
+                  label: const Text('Add to plan'),
                   onPressed: () {
                     final n = d.addToPlan([it.id]);
                     toast(context, n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
@@ -277,7 +277,7 @@ class _SkinPageState extends State<SkinPage> {
                 ),
               ]),
               const SizedBox(height: 12),
-              Text('NOTES', style: VText.m(10)),
+              Text('Notes', style: VText.m(10)),
               const SizedBox(height: 4),
               NoteBox(key: ValueKey('note-${it.id}'), id: it.id, data: d),
               if (bundle != null) ...[
@@ -290,7 +290,7 @@ class _SkinPageState extends State<SkinPage> {
               RatingSection(key: ValueKey('rate-${it.id}'), id: it.id),
               if (line.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                Text('SAME LINE', style: VText.d(18, weight: FontWeight.w900)),
+                Text('Same line', style: VText.d(18, weight: FontWeight.w900)),
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 150,
@@ -402,7 +402,7 @@ void openItemCalc(BuildContext context, Item it, String mode) {
   Navigator.of(context).push(MaterialPageRoute(
     builder: (_) => Scaffold(
       backgroundColor: VColors.bg,
-      appBar: AppBar(title: Text(mode == 'rp' ? 'RP FOR ${it.name.toUpperCase()}' : 'VP FOR ${it.name.toUpperCase()}')),
+      appBar: AppBar(title: Text(mode == 'rp' ? 'RP for ${it.name.toUpperCase()}' : 'VP for ${it.name.toUpperCase()}')),
       body: VpCalculator(initialMode: mode, initialNeed: mode == 'need' ? priceOf(s.data, it) : null, initialRp: mode == 'rp' ? (book.rpToMax(it, have: have) ?? 0) : null),
     ),
   ));
@@ -450,7 +450,7 @@ Future<void> showQuickActions(BuildContext context, Item it, {String? chroma}) {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.bolt, size: 14, color: VColors.white),
                   const SizedBox(width: 4),
-                  Text('QUICK ACTIONS', style: VText.m(9, color: VColors.white, spacing: 1.5)),
+                  Text('Quick actions', style: VText.m(9, color: VColors.white, spacing: 1.5)),
                 ]),
               ),
             ]),
@@ -470,7 +470,7 @@ Future<void> showQuickActions(BuildContext context, Item it, {String? chroma}) {
                 showAppToast(n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
               }),
               act(Icons.edit, custom != null ? 'My price ${fmt(custom)}' : 'Set my price', () async {
-                final v = await askText(context, title: 'YOUR PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                final v = await askText(context, title: 'Your price (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
                 if (v == null) return;
                 d.setCustomPrice(it.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
               }),
@@ -478,12 +478,12 @@ Future<void> showQuickActions(BuildContext context, Item it, {String? chroma}) {
             group('MORE', [
               if (it.kind == 'skins')
                 act(Icons.compare_arrows, 'Compare', () async {
-                  final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2, weapon: it.weapon, already: {it.id});
+                  final other = await pickItems(context, title: 'Compare with', kinds: const ['skins'], max: 2, weapon: it.weapon, already: {it.id});
                   if (other != null && other.isNotEmpty && context.mounted) openCompare(context, [it.id, ...other]);
                 }),
               if (bundle != null) act(Icons.inventory_2_outlined, 'Open bundle', () => openBundle(context, bundle.id)),
               act(Icons.sticky_note_2_outlined, 'Note', () async {
-                final v = await askText(context, title: 'NOTE FOR ${it.name.toUpperCase()}', initial: d.noteFor(it.id));
+                final v = await askText(context, title: 'Note for ${it.name.toUpperCase()}', initial: d.noteFor(it.id));
                 if (v != null) d.setNote(it.id, v);
               }),
               act(Icons.copy_outlined, 'Copy name', () {
@@ -609,7 +609,7 @@ class _InMyStoresState extends State<_InMyStores> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(border: Border.all(color: VColors.line)),
-                child: Text('FIRST SEEN ${_day(x.first!, year: true).toUpperCase()}', style: VText.m(10, color: VColors.text)),
+                child: Text('First seen ${_day(x.first!, year: true).toUpperCase()}', style: VText.m(10, color: VColors.text)),
               ),
             ]),
             const SizedBox(height: 8),
@@ -635,7 +635,7 @@ class _InMyStoresState extends State<_InMyStores> {
                 child: TextButton.icon(
                   onPressed: () => setState(() => all = !all),
                   icon: Icon(all ? Icons.expand_less : Icons.expand_more),
-                  label: Text(all ? 'SHOW LESS' : 'SHOW ALL ${x.all.length}'),
+                  label: Text(all ? 'Show less' : 'Show all ${x.all.length}'),
                 ),
               ),
           ],
@@ -665,10 +665,10 @@ class _BundleRow extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               child: Row(children: [
                 Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('BUNDLE', style: VText.m(10, color: VColors.red)),
+                  Text('Bundle', style: VText.m(10, color: VColors.red)),
                   Text(bundle.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
                 ])),
-                const Text('VIEW BUNDLE', style: TextStyle(fontWeight: FontWeight.w800)),
+                const Text('View bundle', style: TextStyle(fontWeight: FontWeight.w800)),
                 const Icon(Icons.chevron_right),
               ]),
             ),
@@ -864,7 +864,7 @@ class _VideoScreenState extends State<VideoScreen> {
                       onChanged: (x) => _setVolume(x.round(), muted: false),
                     ),
                   ),
-                  SizedBox(width: 40, child: Text(StorePrefs.instance.on('video.muted') ? 'MUTE' : '${StorePrefs.instance.get<int>('video.volume')}%', style: VText.m(10))),
+                  SizedBox(width: 40, child: Text(StorePrefs.instance.on('video.muted') ? 'Mute' : '${StorePrefs.instance.get<int>('video.volume')}%', style: VText.m(10))),
                 ]),
               ]),
             ),

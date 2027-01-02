@@ -50,7 +50,7 @@ List<Widget> weaponsWishlistSlivers(BuildContext context) {
     Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Row(children: [
-        Expanded(child: Text('${weapons.length} WEAPONS · ${wish.length} WISHLISTED', style: VText.m(11))),
+        Expanded(child: Text('${weapons.length} weapons · ${wish.length} wishlisted', style: VText.m(11))),
         Text('${fmt(total)} VP', style: VText.d(18, color: VColors.gold)),
       ]),
     ),
@@ -149,13 +149,13 @@ class _WeaponWishlistPageState extends State<WeaponWishlistPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             child: Row(children: [
-              Expanded(child: Text('${mine.length} WISHLISTED · ${all.length} SKINS', style: VText.m(11))),
+              Expanded(child: Text('${mine.length} wishlisted · ${all.length} skins', style: VText.m(11))),
               Text('${fmt(cost)} VP', style: VText.d(18, color: VColors.gold)),
             ]),
           ),
         ),
         if (mine.isEmpty)
-          const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(16), child: Muted('No skins of this weapon on your wishlist yet. Open any skin below and switch on "On your wishlist".')))
+          const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(16), child: EmptyPlate('No skins of this weapon on your wishlist yet. Open any skin below and switch on "On your wishlist".')))
         else
           ...browserSlivers(context, items: mine, prefs: BrowserPrefs(columns: prefs.columns), onTap: (it) => openSkin(context, it.id), badges: badges,
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8)),
@@ -168,7 +168,7 @@ class _WeaponWishlistPageState extends State<WeaponWishlistPage> {
           ),
         PinnedHeaderSliver(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(color: VColors.bg, padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Text('ADD MORE ${widget.weapon.toUpperCase()} SKINS', style: VText.d(18, weight: FontWeight.w900))),
+            Container(color: VColors.bg, padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Text('Add more ${widget.weapon.toUpperCase()} skins', style: VText.d(18, weight: FontWeight.w900))),
             BrowserBar(prefs: prefs, onChanged: _changed, count: rest.length, hint: 'Search ${widget.weapon} skins', onSearch: (v) => setState(() => q = v),
                 weapons: const []),
           ]),

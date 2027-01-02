@@ -232,7 +232,7 @@ class BoxesTab extends StatelessWidget {
                 Icon(isCase ? Icons.work : Icons.inventory, size: 34, color: color),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(isCase ? 'CASES' : 'CRATES', style: VText.d(26, weight: FontWeight.w900)),
+                  Text(isCase ? 'Cases' : 'Crates', style: VText.d(26, weight: FontWeight.w900)),
                   Text(
                     isCase
                         ? '10 cases a month and 6 more every week, all dealt only to you, 50 cards in each from every card game. Open one and watch the reel land: the top cards are very rare.'
@@ -246,16 +246,16 @@ class BoxesTab extends StatelessWidget {
             Row(children: [
               const Icon(Icons.person, size: 18, color: VColors.gold),
               const SizedBox(width: 6),
-              Expanded(child: Text('YOUR ${isCase ? 'CASES' : 'CRATES'} THIS WEEK', style: VText.d(18, weight: FontWeight.w900))),
-              Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
+              Expanded(child: Text('Your ${isCase ? 'cases' : 'crates'} this week', style: VText.d(18, weight: FontWeight.w900))),
+              Text('New in ${wk.inDays}d ${wk.inHours % 24}h', style: VText.m(9, color: VColors.gold)),
             ]),
             const Muted('Mixed from every card game. New every Monday.', size: 12),
             const SizedBox(height: 8),
             if (mine.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())) else grid(mine),
             const SizedBox(height: 20),
             Row(children: [
-              Expanded(child: Text('YOUR ${isCase ? 'CASES' : 'CRATES'} THIS MONTH', style: VText.d(18, weight: FontWeight.w900))),
-              Text('NEW IN ${mo.inDays}D ${mo.inHours % 24}H', style: VText.m(9, color: color)),
+              Expanded(child: Text('Your ${isCase ? 'cases' : 'crates'} this month', style: VText.d(18, weight: FontWeight.w900))),
+              Text('New in ${mo.inDays}d ${mo.inHours % 24}h', style: VText.m(9, color: color)),
             ]),
             const SizedBox(height: 8),
             if (month.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())) else grid(month),
@@ -282,7 +282,7 @@ class _BoxTile extends StatelessWidget {
             decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.1), radius: 0.9, colors: [_c(pack.palette.$2).withValues(alpha: 0.28), Colors.transparent])),
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.index >= 100 ? 'THIS WEEK' : pack.game == 'all' ? 'EVERY CARD GAME' : pack.game.isEmpty ? 'ONLY VALORANT' : 'ONLY ${(tcgGame(pack.game)?.name ?? 'ONE GAME').toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: pack.index >= 100 ? VColors.gold : VColors.muted)),
+              Text(pack.index >= 100 ? 'This week' : pack.game == 'all' ? 'Every card game' : pack.game.isEmpty ? 'Only VALORANT' : 'Only ${(tcgGame(pack.game)?.name ?? 'One game').toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: pack.index >= 100 ? VColors.gold : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: boxArt(pack, math.min(b.maxWidth * 0.86, b.maxHeight * 1.2))))),
               Row(children: [
@@ -420,7 +420,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
                 child: Row(children: [
                   IconButton.filledTonal(onPressed: done ? () => Navigator.pop(context) : null, icon: const Icon(Icons.arrow_back)),
                   Expanded(child: Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: VColors.white, weight: FontWeight.w900))),
-                  if (widget.demo) const Badge2('DEMO', VColors.amber, small: true),
+                  if (widget.demo) const Badge2('Demo', VColors.amber, small: true),
                   const SizedBox(width: 6),
                   IconButton.filled(
                     tooltip: 'Quick open',
@@ -471,14 +471,14 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
                               style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
                               onPressed: _again,
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Text(widget.demo ? 'DEMO AGAIN' : 'OPEN AGAIN  ', style: VText.d(15, color: VColors.black, weight: FontWeight.w900)),
+                                Text(widget.demo ? 'Demo again' : 'Open again  ', style: VText.d(15, color: VColors.black, weight: FontWeight.w900)),
                                 if (!widget.demo) _boxCost(context, p, n, VColors.black),
                               ]),
                             ),
                             OutlinedButton(
                               style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white38), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
                               onPressed: () => Navigator.pop(context),
-                              child: const Text('DONE'),
+                              child: const Text('Done'),
                             ),
                           ]),
                         ]),
@@ -560,7 +560,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
           boxShadow: won ? [BoxShadow(color: c.withValues(alpha: 0.8), blurRadius: 22, spreadRadius: 2)] : null,
         ),
         child: Column(children: [
-          if (won && FreshPull.has(id)) Container(width: double.infinity, color: VColors.green, child: Text('NEW', textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w900, color: VColors.black))),
+          if (won && FreshPull.has(id)) Container(width: double.infinity, color: VColors.green, child: Text('New', textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w900, color: VColors.black))),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(6),
@@ -731,7 +731,7 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
                 Positioned.fill(
                   top: 60,
                   child: Column(children: [
-                    Text(allOpen ? 'RESULT' : 'OPEN ${items.length == 1 ? 'CRATE' : 'CRATES'}', style: VText.d(30, color: VColors.white, weight: FontWeight.w900, spacing: 2)),
+                    Text(allOpen ? 'Result' : 'Open ${items.length == 1 ? 'Crate' : 'Crates'}', style: VText.d(30, color: VColors.white, weight: FontWeight.w900, spacing: 2)),
                     Container(width: 220, height: 1, margin: const EdgeInsets.symmetric(vertical: 6), color: VColors.amber.withValues(alpha: 0.6)),
                     Text(p.name, style: VText.b(12, color: VColors.white60)),
                     const SizedBox(height: 16),
@@ -766,19 +766,19 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
                       child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: !allOpen
                           ? [
-                              FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)), onPressed: _all, child: const Text('OPEN ALL')),
+                              FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)), onPressed: _all, child: const Text('Open all')),
                             ]
                           : [
-                              OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white38), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)), onPressed: () => Navigator.pop(context), child: const Text('BACK')),
+                              OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white38), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)), onPressed: () => Navigator.pop(context), child: const Text('Back')),
                               FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: const VColor(0xFF3A3F45), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                                 onPressed: () => _again(1),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 1  '), if (!widget.demo) _boxCost(context, p, 1, VColors.white)]),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Open 1  '), if (!widget.demo) _boxCost(context, p, 1, VColors.white)]),
                               ),
                               FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                                 onPressed: () => _again(10),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 10  '), if (!widget.demo) _boxCost(context, p, 10, VColors.black)]),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Open 10  '), if (!widget.demo) _boxCost(context, p, 10, VColors.black)]),
                               ),
                             ]),
                     ),
@@ -789,9 +789,9 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
                 top: 8,
                 child: IconButton.filledTonal(onPressed: stage == 'items' ? () => Navigator.pop(context) : null, icon: const Icon(Icons.arrow_back)),
               ),
-              if (widget.demo) const Positioned(right: 70, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),
+              if (widget.demo) const Positioned(right: 70, top: 18, child: Badge2('Demo', VColors.amber, small: true)),
               if (stage == 'scene')
-                Positioned(left: 0, right: 0, bottom: 30, child: Center(child: TextButton(onPressed: _skip, style: TextButton.styleFrom(foregroundColor: VColors.white70, backgroundColor: VColors.black45), child: const Text('SKIP')))),
+                Positioned(left: 0, right: 0, bottom: 30, child: Center(child: TextButton(onPressed: _skip, style: TextButton.styleFrom(foregroundColor: VColors.white70, backgroundColor: VColors.black45), child: const Text('Skip')))),
             ]),
           ),
         ),
@@ -960,7 +960,7 @@ class JackpotArt extends StatelessWidget {
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(w * 0.05), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_c(main), _c(dark)])),
         padding: EdgeInsets.all(w * 0.04),
         child: Column(children: [
-          Text('JACKPOT', style: VText.d(w * 0.11, color: VColors.gold, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)])),
+          Text('Jackpot', style: VText.d(w * 0.11, color: VColors.gold, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)])),
           SizedBox(height: w * 0.02),
           Expanded(
             child: GridView.count(
@@ -1039,7 +1039,7 @@ class JackpotTab extends StatelessWidget {
         return ListView(padding: pagePad(context), children: [
           PremiumHero(
             icon: Icons.casino,
-            title: 'JACKPOT',
+            title: 'Jackpot',
             subtitle: '8 grids of 20 items every Monday, dealt only to you. A highlight jumps around the grid and lands on your item. Spin 1, or 5 for the price of 3.',
             color: VColors.gold,
             stats: [('NEW IN', '${wk.inDays}D ${wk.inHours % 24}H'), ('YOUR WISHCOINS', '${book.coins}')],
@@ -1049,12 +1049,12 @@ class JackpotTab extends StatelessWidget {
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
           else ...[
             if (mine.isNotEmpty) ...[
-              Text('PICKED FOR YOU', style: VText.m(11)),
+              Text('Picked for you', style: VText.m(11)),
               const SizedBox(height: 8),
               grid(mine),
               const SizedBox(height: 18),
             ],
-            Text('YOUR JACKPOTS THIS WEEK', style: VText.m(11)),
+            Text('Your jackpots this week', style: VText.m(11)),
             const SizedBox(height: 8),
             grid(list),
           ],
@@ -1145,8 +1145,8 @@ class _JackpotScreenState extends State<JackpotScreen> {
                 child: Row(children: [
                   IconButton.filledTonal(onPressed: running ? null : () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)),
                   Expanded(child: Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: VColors.gold, weight: FontWeight.w900, spacing: 1))),
-                  if (widget.demo) const Badge2('DEMO', VColors.amber, small: true),
-                  if (running) TextButton(onPressed: () => setState(() => skip = true), child: const Text('SKIP')),
+                  if (widget.demo) const Badge2('Demo', VColors.amber, small: true),
+                  if (running) TextButton(onPressed: () => setState(() => skip = true), child: const Text('Skip')),
                 ]),
               ),
               Padding(
@@ -1191,7 +1191,7 @@ class _JackpotScreenState extends State<JackpotScreen> {
                                   Expanded(child: _art(it).isEmpty ? const SizedBox.shrink() : webImage(_art(it), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                                   Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: VColors.white70)),
                                   Text('${(p.chance(i) * 100).toStringAsFixed(p.chance(i) < 0.01 ? 3 : 1)}%', style: VText.m(8, color: rc)),
-                                  if (won && FreshPull.has(it.id)) Text('NEW', style: VText.b(12, color: VColors.green, weight: FontWeight.w900)),
+                                  if (won && FreshPull.has(it.id)) Text('New', style: VText.b(12, color: VColors.green, weight: FontWeight.w900)),
                                   if (won) Text('×${landed.where((x) => x == i).length}', style: VText.b(10, color: VColors.gold, weight: FontWeight.w900)),
                                 ]),
                               ),
@@ -1209,7 +1209,7 @@ class _JackpotScreenState extends State<JackpotScreen> {
                     : FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)),
                         onPressed: () => Navigator.pop(context),
-                        child: Text(widget.demo ? 'DEMO DONE · GO BACK' : 'DONE'),
+                        child: Text(widget.demo ? 'Demo done · go back' : 'Done'),
                       ),
               ),
             ]),
@@ -1246,5 +1246,5 @@ class _Pointer extends CustomPainter {
 Widget _boxCost(BuildContext context, MonthlyPack p, int n, Color color) {
   final book = CardBook(AppScope.of(context).data);
   final cost = book.costOf(p, n);
-  return cost == 0 ? Text('FREE', style: VText.d(14, color: color, weight: FontWeight.w900)) : CoinAmount(cost, size: 13, color: color);
+  return cost == 0 ? Text('Free', style: VText.d(14, color: color, weight: FontWeight.w900)) : CoinAmount(cost, size: 13, color: color);
 }

@@ -418,4 +418,4 @@ class FilterButton extends StatelessWidget {
 }
 
 /// "12 of 40" under a filtered list.
-Widget countLine(int shown, int total, String what) => Text(shown == total ? '$total ${what.toUpperCase()}' : '$shown OF $total ${what.toUpperCase()}', style: VText.m(10));
+Widget countLine(int shown, int total, String what) => Text(shown == total ? '$total ${what.toUpperCase()}' : '$shown of $total ${what.toUpperCase()}', style: VText.m(10));

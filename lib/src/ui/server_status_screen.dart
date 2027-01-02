@@ -102,7 +102,7 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
                         padding: const EdgeInsets.only(right: 6),
                         child: PremiumChip(
                           avatar: ServerStatus.instance.hasIssue(r.key) ? const Icon(Icons.warning_amber_rounded, size: 16, color: VColors.gold) : null,
-                          label: Text('${r.key.toUpperCase()}${r.key == mine ? ' · YOU' : ''}'),
+                          label: Text('${r.key.toUpperCase()}${r.key == mine ? ' · You' : ''}'),
                           selected: region == r.key,
                           onSelected: (_) {
                             setState(() => region = r.key);
@@ -117,8 +117,8 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
                 const SizedBox(height: 12),
                 PremiumSwitch<bool>(
                   segments: [
-                    ButtonSegment(value: false, label: Text('CURRENT · ${st?.current.length ?? 0}')),
-                    ButtonSegment(value: true, label: Text('RECENTLY RESOLVED · ${st?.resolved.length ?? 0}')),
+                    ButtonSegment(value: false, label: Text('Current · ${st?.current.length ?? 0}')),
+                    ButtonSegment(value: true, label: Text('Recently resolved · ${st?.resolved.length ?? 0}')),
                   ],
                   selected: {resolvedTab},
                   onSelectionChanged: (v) => setState(() => resolvedTab = v.first),
@@ -145,12 +145,12 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-          child: Row(children: [Expanded(child: Text('SERVER STATUS', style: VText.d(22, weight: FontWeight.w900))), ...actions]),
+          child: Row(children: [Expanded(child: Text('Server status', style: VText.d(22, weight: FontWeight.w900))), ...actions]),
         ),
         Expanded(child: body),
       ]);
     }
-    return Scaffold(appBar: AppBar(title: const Text('SERVER STATUS'), actions: actions), body: body);
+    return Scaffold(appBar: AppBar(title: const Text('Server status'), actions: actions), body: body);
   }
 }
 
@@ -173,7 +173,7 @@ class _Summary extends StatelessWidget {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text((kStatusRegions[region] ?? region).toUpperCase(), style: VText.m(11)),
           Text(
-            st == null ? (loading ? 'CHECKING…' : '—') : ok ? 'ALL SYSTEMS NORMAL' : [if (issues > 0) '$issues ISSUE${issues == 1 ? '' : 'S'}', if (maint > 0) '$maint MAINTENANCE'].join(' · '),
+            st == null ? (loading ? 'Checking…' : '—') : ok ? 'All systems normal' : [if (issues > 0) '$issues ISSUE${issues == 1 ? '' : 'S'}', if (maint > 0) '$maint MAINTENANCE'].join(' · '),
             style: VText.d(22, color: color, weight: FontWeight.w900),
           ),
           if (st?.error != null) Text(st!.error!, style: VText.b(11, color: VColors.muted)),
@@ -228,7 +228,7 @@ class _ItemCardState extends State<_ItemCard> {
             child: TextButton.icon(
               onPressed: () => setState(() => open = !open),
               icon: Icon(open ? Icons.expand_less : Icons.expand_more, size: 18),
-              label: Text(open ? 'FEWER UPDATES' : 'ALL ${it.updates.length} UPDATES'),
+              label: Text(open ? 'Fewer updates' : 'All ${it.updates.length} updates'),
             ),
           ),
       ]),

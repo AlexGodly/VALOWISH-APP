@@ -177,7 +177,7 @@ class BattlePassScreen extends StatelessWidget {
               const SizedBox(height: 14),
               _Planner(def: def, prog: prog, actEnd: act?.actEnd, weeks: passWeeks(s.content, st, act?.actStart, act?.actEnd)),
             ] else
-              const Panel(child: Muted('No Battle Pass found for the current act.')),
+              const EmptyPlate('No Battle Pass found for the current act.'),
             const SizedBox(height: 18),
             _CurrentMissions(weeks: passWeeks(s.content, st, act?.actStart, act?.actEnd), nextWeek: st.weeklyRefill),
             const SizedBox(height: 18),
@@ -205,8 +205,8 @@ class _SignInCard extends StatelessWidget {
           Text(text, style: VText.b(14)),
           const SizedBox(height: 12),
           switchProfile
-              ? FilledButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH PROFILE'))
-              : FilledButton(onPressed: () => riotSignIn(context, newAccount: !again), child: Text(again ? 'SIGN IN AGAIN' : 'SIGN IN WITH RIOT')),
+              ? FilledButton(onPressed: () => showProfileSwitcher(context), child: const Text('Switch profile'))
+              : FilledButton(onPressed: () => riotSignIn(context, newAccount: !again), child: Text(again ? 'Sign in again' : 'Sign in with Riot')),
         ]),
       );
 }
@@ -306,7 +306,7 @@ class _PassChaptersState extends State<_PassChapters> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(isFree ? 'FREE' : 'LV ${index + 1}', style: VText.d(13, color: sel ? VColors.gold : current ? VColors.red : VColors.muted, weight: FontWeight.w800)),
+          Text(isFree ? 'Free' : 'Lv ${index + 1}', style: VText.d(13, color: sel ? VColors.gold : current ? VColors.red : VColors.muted, weight: FontWeight.w800)),
           Text(r.kind.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(7)),
         ]),
       );
@@ -344,13 +344,13 @@ class _PassChaptersState extends State<_PassChapters> {
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.actName.isNotEmpty) Text(widget.actName.toUpperCase(), textAlign: TextAlign.center, style: VText.m(11, color: VColors.red)),
-        Text('LEVEL $level / $total', textAlign: TextAlign.center, style: VText.d(30, color: VColors.gold, weight: FontWeight.w900)),
+        Text('Level $level / $total', textAlign: TextAlign.center, style: VText.d(30, color: VColors.gold, weight: FontWeight.w900)),
         const SizedBox(height: 8),
         Bar(next == null ? 1 : pct.toDouble(), VColors.gold),
         const SizedBox(height: 6),
         Row(children: [
-          Expanded(child: Text(next == null ? 'EVERY LEVEL DONE' : 'NEXT LEVEL ${fmt(prog.xpTowardNext)} / ${fmt(need)} XP', style: VText.m(10, color: next == null ? VColors.green : VColors.text))),
-          Text('TOTAL ${fmt(totalXp)} XP', style: VText.m(10)),
+          Expanded(child: Text(next == null ? 'Every level done' : 'Next level ${fmt(prog.xpTowardNext)} / ${fmt(need)} XP', style: VText.m(10, color: next == null ? VColors.green : VColors.text))),
+          Text('Total ${fmt(totalXp)} XP', style: VText.m(10)),
         ]),
         const SizedBox(height: 14),
         // The picked reward, big, like the game's reward preview.
@@ -401,18 +401,18 @@ class _PassChaptersState extends State<_PassChapters> {
         if (chromas.length > 1)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(variant == 0 ? 'BASE · ${chromas.length - 1} VARIANT${chromas.length == 2 ? '' : 'S'}' : 'VARIANT $variant · ${chromas[variant].name}'.toUpperCase(), textAlign: TextAlign.center, style: VText.m(9, color: VColors.gold)),
+            child: Text(variant == 0 ? 'Base · ${chromas.length - 1} variant${chromas.length == 2 ? '' : 's'}' : 'Variant $variant · ${chromas[variant].name}'.toUpperCase(), textAlign: TextAlign.center, style: VText.m(9, color: VColors.gold)),
           ),
         if (pr.anim.isNotEmpty)
-          Center(child: TextButton.icon(onPressed: () => setState(() => sprayAnim = !sprayAnim), icon: Icon(sprayAnim ? Icons.image_outlined : Icons.play_circle_outline, size: 18), label: Text(sprayAnim ? 'STILL' : 'ANIMATED'))),
+          Center(child: TextButton.icon(onPressed: () => setState(() => sprayAnim = !sprayAnim), icon: Icon(sprayAnim ? Icons.image_outlined : Icons.play_circle_outline, size: 18), label: Text(sprayAnim ? 'Still' : 'Animated'))),
         const SizedBox(height: 8),
         Text(pr.name, textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
         Text(
           [
-            picked >= 0 ? 'PREMIUM · LV ${picked + 1}' : 'FREE TRACK',
+            picked >= 0 ? 'Premium · lv ${picked + 1}' : 'Free track',
             pr.kind.toUpperCase(),
             if (pickedLevel.amount > 1) '× ${fmt(pickedLevel.amount)}',
-            pickedDone ? 'UNLOCKED' : picked >= 0 ? 'LOCKED' : 'COMPLETE $chapterLabel TO UNLOCK'.toUpperCase(),
+            pickedDone ? 'Unlocked' : picked >= 0 ? 'Locked' : 'Complete $chapterLabel to unlock'.toUpperCase(),
           ].join(' · '),
           textAlign: TextAlign.center,
           style: VText.m(10, color: pickedDone ? VColors.green : VColors.gold),
@@ -421,7 +421,7 @@ class _PassChaptersState extends State<_PassChapters> {
           Center(
             child: Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: OutlinedButton.icon(onPressed: () => openPassReward(context, pr), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN PAGE')),
+              child: OutlinedButton.icon(onPressed: () => openPassReward(context, pr), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('Open page')),
             ),
           ),
         const SizedBox(height: 16),
@@ -504,7 +504,7 @@ class _AllRewards extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-          title: Text('ALL REWARDS · ${def.levels.length}', style: VText.d(18, weight: FontWeight.w800)),
+          title: Text('All rewards · ${def.levels.length}', style: VText.d(18, weight: FontWeight.w800)),
           iconColor: VColors.red,
           collapsedIconColor: VColors.muted,
           children: [
@@ -517,7 +517,7 @@ class _AllRewards extends StatelessWidget {
                   onTap: r.itemId == null ? null : () => openPassReward(context, r),
                   leading: SizedBox(width: r.isTitle ? 90 : 64, height: r.isCard ? 64 : 44, child: r.isCard && r.tall.isNotEmpty ? webImage(r.tall, fit: BoxFit.contain) : PassArt(r)),
                   title: Text(r.name, style: VText.b(13, weight: FontWeight.w700, color: done ? VColors.muted : VColors.text)),
-                  subtitle: Text('LEVEL ${i + 1} · ${r.kind.toUpperCase()}${l.epilogue ? ' · EPILOGUE' : ''}', style: VText.m(10)),
+                  subtitle: Text('Level ${i + 1} · ${r.kind.toUpperCase()}${l.epilogue ? ' · epilogue' : ''}', style: VText.m(10)),
                   trailing: done ? const Icon(Icons.check_circle, color: VColors.green, size: 20) : Text('${fmt(l.xp)} XP', style: VText.m(10)),
                 );
               }),
@@ -625,7 +625,7 @@ class _TopCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
             child: Row(children: [
-              Expanded(child: Text('VIEW ALL REWARDS', style: VText.d(16, weight: FontWeight.w800, spacing: 1))),
+              Expanded(child: Text('View all rewards', style: VText.d(16, weight: FontWeight.w800, spacing: 1))),
               const Icon(Icons.chevron_right, color: VColors.muted),
             ]),
           ),
@@ -702,7 +702,7 @@ class _Planner extends StatelessWidget {
         Row(children: [
           const Icon(Icons.calendar_month, color: VColors.red, size: 22),
           const SizedBox(width: 8),
-          Text('PLANNER', style: VText.d(20, weight: FontWeight.w900)),
+          Text('Planner', style: VText.d(20, weight: FontWeight.w900)),
         ]),
         if (done)
           line(Icons.check_circle, VColors.green, 'You\'ve reached the last level.')
@@ -739,11 +739,11 @@ class _Planner extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () async {
-                  final v = await askText(context, title: 'GOAL LEVEL', initial: g > 0 ? '$g' : '', number: true, hint: '1 – $total');
+                  final v = await askText(context, title: 'Goal level', initial: g > 0 ? '$g' : '', number: true, hint: '1 – $total');
                   final n = int.tryParse((v ?? '').trim());
                   if (n != null) _BpGoal.set(n.clamp(0, total));
                 },
-                child: Text(g > 0 ? 'CHANGE' : 'SET GOAL'),
+                child: Text(g > 0 ? 'Change' : 'Set goal'),
               ),
             ]);
           },
@@ -779,7 +779,7 @@ class _DailyCheckpoints extends StatelessWidget {
     final wins = m.fold(0, (a, b) => a + b.clamp(0, 4));
     final full = m.where((x) => x >= 4).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('DAILY CHECKPOINTS', style: VText.d(22, weight: FontWeight.w900)),
+      Text('Daily checkpoints', style: VText.d(22, weight: FontWeight.w900)),
       const SizedBox(height: 8),
       Panel(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
@@ -825,8 +825,8 @@ class _CurrentMissions extends StatelessWidget {
     final xp = open.fold(0, (a, e) => a + e.$2.def.xp);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Expanded(child: Text('WEEKLY MISSIONS', style: VText.d(22, weight: FontWeight.w900))),
-        if (open.isNotEmpty) Text('${fmt(xp)} XP LEFT', style: VText.m(11, color: VColors.gold)),
+        Expanded(child: Text('Weekly missions', style: VText.d(22, weight: FontWeight.w900))),
+        if (open.isNotEmpty) Text('${fmt(xp)} XP left', style: VText.m(11, color: VColors.gold)),
       ]),
       const SizedBox(height: 8),
       Panel(
@@ -886,7 +886,7 @@ class _AllWeeksState extends State<_AllWeeks> {
     final weeks = widget.weeks;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Expanded(child: Text('ALL WEEKS', style: VText.d(22, weight: FontWeight.w900))),
+        Expanded(child: Text('All weeks', style: VText.d(22, weight: FontWeight.w900))),
         _Tick(end: widget.nextWeek, builder: (left) => Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.schedule, size: 15, color: VColors.muted),
               const SizedBox(width: 4),
@@ -895,7 +895,7 @@ class _AllWeeksState extends State<_AllWeeks> {
       ]),
       const SizedBox(height: 8),
       if (weeks.isEmpty)
-        const Panel(child: Muted('No weekly missions found for this act yet.'))
+        const EmptyPlate('No weekly missions found for this act yet.')
       else
         Panel(
           padding: EdgeInsets.zero,
@@ -913,7 +913,7 @@ class _AllWeeksState extends State<_AllWeeks> {
                             ? const Icon(Icons.lock, color: VColors.muted, size: 22)
                             : const Icon(Icons.radio_button_unchecked, color: VColors.red, size: 24),
                     const SizedBox(width: 12),
-                    Text('WEEK ${w.number}', style: VText.d(18, weight: FontWeight.w800)),
+                    Text('Week ${w.number}', style: VText.d(18, weight: FontWeight.w800)),
                     const SizedBox(width: 10),
                     Expanded(child: Text(
                       w.done ? 'Done' : w.locked ? 'From ${_months[w.start.month - 1]} ${w.start.day}' : '${w.missions.where((m) => m.done).length}/${w.missions.length} done',
@@ -966,7 +966,7 @@ class _RewardsScreen extends StatelessWidget {
   final String Function(String) skinName, skinIcon;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text('ALL REWARDS', style: VText.d(22, weight: FontWeight.w900))),
+        appBar: AppBar(title: Text('All rewards', style: VText.d(22, weight: FontWeight.w900))),
         body: VBackground(
           // Kept to a comfortable width on desktop, like the game's pass screen.
           child: Center(

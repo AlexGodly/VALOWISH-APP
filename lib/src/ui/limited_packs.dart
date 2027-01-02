@@ -127,7 +127,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
         top: pad.top,
         PremiumHero(
           icon: Icons.inventory_2_outlined,
-          title: 'LIMITED PACKS',
+          title: 'Limited packs',
           subtitle: 'Open $kLimitedOpensPerMonth a month, across every Limited pack. Good cards are extremely rare, and packs can hold cards you already have.',
           color: VColors.amber,
           stats: [('YOUR WISHCOINS', fmt(book.coins)), ('LEFT THIS MONTH', '$opens OF $kLimitedOpensPerMonth'), ('RESETS IN', '${left.inDays}D ${left.inHours % 24}H')],
@@ -184,7 +184,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
 
     return Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('WEAPON SKIN ODDS', style: VText.d(16, weight: FontWeight.w800)),
+          Text('Weapon skin odds', style: VText.d(16, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           for (final e in kLimitedSkinOdds.entries)
             Row(children: [
@@ -195,12 +195,12 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
           const SizedBox(height: 6),
           const Muted('The Vault pack\'s first skin is always Premium or better.', size: 12),
           const SizedBox(height: 14),
-          Text('ACCESSORY ODDS', style: VText.d(16, weight: FontWeight.w800)),
+          Text('Accessory odds', style: VText.d(16, weight: FontWeight.w800)),
           const SizedBox(height: 4),
           Muted('Each accessory is a ${kAccessoryKinds.length}-way pick: ${kAccessoryKinds.map((k) => kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k).join(', ')}, ${pct(1000 ~/ kAccessoryKinds.length, 1000)} each.', size: 12),
           if (book.tcgOn) ...[
             const SizedBox(height: 14),
-            Text('CARD GAME ODDS', style: VText.d(16, weight: FontWeight.w800)),
+            Text('Card game odds', style: VText.d(16, weight: FontWeight.w800)),
             const SizedBox(height: 6),
             for (final e in kLimitedTcgOdds.entries)
               Row(children: [
@@ -251,7 +251,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
       return toast(context, 'You opened $kLimitedOpensPerMonth Limited packs this month. More in ${d.inDays}d ${d.inHours % 24}h.');
     }
     if (book.coins < p.price) return toast(context, 'You need ${coins(p.price - book.coins)} more for the ${p.title}.');
-    final ok = await confirm(context, title: 'OPEN ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'OPEN');
+    final ok = await confirm(context, title: 'Open ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'Open');
     if (!ok || !context.mounted) return;
     // 40.0: the card game's list comes when you open its pack.
     if (p.tcg > 0 && !await _bring(context, book, p)) return;

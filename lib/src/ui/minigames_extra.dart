@@ -550,7 +550,7 @@ class _SkinPickerState extends State<SkinPicker> {
       final res = result;
       return Scaffold(
         backgroundColor: widget.embedded ? Colors.transparent : null,
-        appBar: widget.embedded ? null : AppBar(title: const Text('RANDOM SKIN PICKER')),
+        appBar: widget.embedded ? null : AppBar(title: const Text('Random skin picker')),
         body: ListView(padding: gamePad(context), children: [
           SizedBox(
             height: 170,
@@ -576,7 +576,7 @@ class _SkinPickerState extends State<SkinPicker> {
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
             onPressed: spinning ? null : () => _spin(s),
             icon: const Icon(Icons.casino_outlined),
-            label: Text(res == null ? 'SPIN' : 'SPIN AGAIN'),
+            label: Text(res == null ? 'Spin' : 'Spin again'),
           ),
           Center(child: Muted('${_pool(s).length} skins in the reel', size: 11)),
           if (res != null) ...[
@@ -589,24 +589,24 @@ class _SkinPickerState extends State<SkinPicker> {
                 Text([if (res.edition.isNotEmpty) '${res.edition} Edition', if (priceOf(s.data, res) != null) '${fmt(priceOf(s.data, res)!)} VP'].join(' · '), style: VText.b(13, color: VColors.muted)),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                  OutlinedButton.icon(onPressed: () => s.data.toggle('wishlist', res.id), icon: Icon(s.data.wishlist.contains(res.id) ? Icons.favorite : Icons.favorite_border, size: 18), label: Text(s.data.wishlist.contains(res.id) ? 'IN WISHLIST' : 'ADD TO WISHLIST')),
-                  OutlinedButton.icon(onPressed: () => addToTierList(context, [res.id]), icon: const Icon(Icons.leaderboard_outlined, size: 18), label: const Text('ADD TO TIER LIST')),
-                  OutlinedButton.icon(onPressed: () => openSkin(context, res.id), icon: const Icon(Icons.info_outline, size: 18), label: const Text('DETAILS')),
+                  OutlinedButton.icon(onPressed: () => s.data.toggle('wishlist', res.id), icon: Icon(s.data.wishlist.contains(res.id) ? Icons.favorite : Icons.favorite_border, size: 18), label: Text(s.data.wishlist.contains(res.id) ? 'In wishlist' : 'Add to wishlist')),
+                  OutlinedButton.icon(onPressed: () => addToTierList(context, [res.id]), icon: const Icon(Icons.leaderboard_outlined, size: 18), label: const Text('Add to tier list')),
+                  OutlinedButton.icon(onPressed: () => openSkin(context, res.id), icon: const Icon(Icons.info_outline, size: 18), label: const Text('Details')),
                 ]),
               ]),
             ),
           ],
           const SizedBox(height: 16),
-          Text('EDITIONS', style: VText.m(10)),
+          Text('Editions', style: VText.m(10)),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final e in eds) PremiumChip(label: Text(e.isEmpty ? 'No edition' : e), selected: editions.contains(e), onSelected: (v) => setState(() => v ? editions.add(e) : editions.remove(e))),
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            Text('WEAPONS', style: VText.m(10)),
+            Text('Weapons', style: VText.m(10)),
             const Spacer(),
-            TextButton(onPressed: () => setState(() => weapons = null), child: const Text('SELECT ALL')),
-            TextButton(onPressed: () => setState(() => weapons = {}), child: const Text('CLEAR ALL')),
+            TextButton(onPressed: () => setState(() => weapons = null), child: const Text('Select all')),
+            TextButton(onPressed: () => setState(() => weapons = {}), child: const Text('Clear all')),
           ]),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final w in allWeapons)
@@ -665,7 +665,7 @@ class TasteSync extends StatelessWidget {
       final recent = [for (final x in asList(MiniStats(s.data).part('taste')['recent'])) if (x is Map) Map<String, dynamic>.from(x)];
       return Scaffold(
         backgroundColor: embedded ? Colors.transparent : null,
-        appBar: embedded ? null : AppBar(title: const Text('TASTE SYNC')),
+        appBar: embedded ? null : AppBar(title: const Text('Taste sync')),
         body: ListView(padding: gamePad(context), children: [
           const Muted('Pick between two options a few times, then send the link. Your friend picks the same pairs and you both see how much your tastes match. The link holds everything: no account, never expires.', size: 12),
           const SizedBox(height: 12),
@@ -679,18 +679,18 @@ class TasteSync extends StatelessWidget {
             ),
           OutlinedButton.icon(
             onPressed: () async {
-              final t = await askText(context, title: 'OPEN A COMPARISON', hint: 'Paste the link or code');
+              final t = await askText(context, title: 'Open a comparison', hint: 'Paste the link or code');
               if (t == null || !context.mounted) return;
               final j = readTaste(t);
               if (j == null) return toast(context, 'That isn\'t a Taste Sync link');
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => TastePlay(taste: j, friend: true)));
             },
             icon: const Icon(Icons.download),
-            label: const Text('OPEN A FRIEND\'S LINK'),
+            label: const Text('Open a friend\'s link'),
           ),
           if (recent.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('RECENT COMPARISONS', style: VText.m(10)),
+            Text('Recent comparisons', style: VText.m(10)),
             for (final x in recent)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -741,13 +741,13 @@ class _TasteCreateState extends State<TasteCreate> {
     );
     if (type == null || !mounted) return;
     if (type == 'text') {
-      final a = await askText(context, title: 'OPTION A');
+      final a = await askText(context, title: 'Option a');
       if (a == null || !mounted) return;
-      final b = await askText(context, title: 'OPTION B');
+      final b = await askText(context, title: 'Option B');
       if (b == null) return;
       setState(() => custom.add({'y': 'text', 'a': a.trim(), 'b': b.trim()}));
     } else {
-      final ids = await pickItems(context, title: 'PICK TWO', kinds: [type], max: 2);
+      final ids = await pickItems(context, title: 'Pick two', kinds: [type], max: 2);
       if (ids == null || ids.length < 2) return;
       setState(() => custom.add({'y': type, 'a': ids[0], 'b': ids[1]}));
     }
@@ -758,7 +758,7 @@ class _TasteCreateState extends State<TasteCreate> {
     final s = AppScope.of(context);
     s.catalog.ensure(widget.kind == 'custom' ? 'skins' : widget.kind);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.kind == 'custom' ? 'MAKE YOUR OWN' : 'NEW COMPARISON')),
+      appBar: AppBar(title: Text(widget.kind == 'custom' ? 'Make your own' : 'New comparison')),
       body: ListView(padding: gamePad(context), children: [
         TextField(controller: title, maxLength: 50, decoration: const InputDecoration(labelText: 'Title', hintText: 'e.g. Which Vandal would you pick?')),
         TextField(controller: name, maxLength: 24, decoration: const InputDecoration(labelText: 'Your name')),
@@ -766,7 +766,7 @@ class _TasteCreateState extends State<TasteCreate> {
           const Text('Number of pairs'),
           Wrap(spacing: 6, children: [for (final n in const [5, 10, 15]) PremiumChip(label: Text('$n'), selected: count == n, onSelected: (_) => setState(() => count = n))]),
         ] else ...[
-          Row(children: [Text('${custom.length} / 15 questions', style: VText.b(14, weight: FontWeight.w800)), const Spacer(), TextButton.icon(onPressed: custom.length >= 15 ? null : _addCustom, icon: const Icon(Icons.add), label: const Text('ADD'))]),
+          Row(children: [Text('${custom.length} / 15 questions', style: VText.b(14, weight: FontWeight.w800)), const Spacer(), TextButton.icon(onPressed: custom.length >= 15 ? null : _addCustom, icon: const Icon(Icons.add), label: const Text('Add'))]),
           for (final (i, q) in custom.indexed)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -789,7 +789,7 @@ class _TasteCreateState extends State<TasteCreate> {
             final t = {'v': 1, 't': title.text.trim().isEmpty ? 'Taste Sync' : title.text.trim(), 'n': name.text.trim().isEmpty ? 'A friend' : name.text.trim(), 'q': qs};
             Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => TastePlay(taste: t)));
           },
-          child: const Text('START CHOOSING'),
+          child: const Text('Start choosing'),
         ),
       ]),
     );
@@ -886,7 +886,7 @@ class _TastePlayState extends State<TastePlay> {
             toast(context, 'Link copied');
           },
           icon: const Icon(Icons.link),
-          label: const Text('COPY LINK'),
+          label: const Text('Copy link'),
         ),
       ]);
     }
@@ -1020,7 +1020,7 @@ class _WeeklyCardsState extends State<WeeklyCards> {
       Row(children: [
         const Icon(Icons.emoji_events, size: 14, color: VColors.gold),
         const SizedBox(width: 4),
-        Text('WEEKLY WORLD CUP', style: VText.m(9, color: VColors.gold)),
+        Text('Weekly world cup', style: VText.m(9, color: VColors.gold)),
       ]),
       Text(theme.$1.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(wide ? 26 : 22, weight: FontWeight.w900)),
       const SizedBox(height: 2),
@@ -1033,7 +1033,7 @@ class _WeeklyCardsState extends State<WeeklyCards> {
         ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: ShapeDecoration(color: VColors.green.withValues(alpha: 0.14), shape: cutShape(cut: 8, side: const BorderSide(color: VColors.green))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.check, color: VColors.green, size: 18), const SizedBox(width: 6), Text('COLLECTED', style: VText.d(15, weight: FontWeight.w900, color: VColors.green))]),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.check, color: VColors.green, size: 18), const SizedBox(width: 6), Text('Collected', style: VText.d(15, weight: FontWeight.w900, color: VColors.green))]),
           )
         : winner != null
             ? FilledButton(
@@ -1045,14 +1045,14 @@ class _WeeklyCardsState extends State<WeeklyCards> {
                   setState(() => _shower++);
                   toast(context, '+${wishCoins(kWeeklyReward)} and 10,000 XP');
                 },
-                child: Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 18), const SizedBox(width: 6), Text('COLLECT +$kWeeklyReward', style: VText.d(15, weight: FontWeight.w900, color: VColors.black))]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 18), const SizedBox(width: 6), Text('Collect +$kWeeklyReward', style: VText.d(15, weight: FontWeight.w900, color: VColors.black))]),
               )
             : FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                 onPressed: () => _open(context, s, wk, theme),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.play_arrow_rounded, size: 20),
-                  Text(st == null ? 'PLAY' : 'CONTINUE', style: VText.d(15, weight: FontWeight.w900, color: VColors.white)),
+                  Text(st == null ? 'Play' : 'Continue', style: VText.d(15, weight: FontWeight.w900, color: VColors.white)),
                   const SizedBox(width: 10),
                   const WishCoin(size: 15),
                   Text(' +$kWeeklyReward', style: VText.b(13, weight: FontWeight.w900, color: VColors.gold)),

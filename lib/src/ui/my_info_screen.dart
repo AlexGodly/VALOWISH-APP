@@ -145,7 +145,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                 onPressed: widget.onOpenMatches,
                 icon: const Icon(Icons.sports_esports_outlined),
-                label: Text('SEE ALL ${all.length} RECENT MATCHES'),
+                label: Text('See all ${all.length} recent matches'),
               ),
             ],
           ],
@@ -180,7 +180,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 child: OutlinedButton.icon(
                   onPressed: r.moreBusy ? null : r.loadMoreMatches,
                   icon: r.moreBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.expand_more),
-                  label: const Text('LOAD 20 MORE MATCHES'),
+                  label: const Text('Load 20 more matches'),
                 ),
               ),
           ],
@@ -423,7 +423,7 @@ class _LevelPanelState extends State<LevelPanel> {
               child: TextButton.icon(
                 onPressed: () => setState(() => all = !all),
                 icon: Icon(all ? Icons.expand_less : Icons.expand_more),
-                label: Text(all ? 'SHOW LESS' : 'SHOW ALL ${recent.length} MATCHES'),
+                label: Text(all ? 'Show less' : 'Show all ${recent.length} matches'),
               ),
             ),
         ],
@@ -698,8 +698,8 @@ class _CombatStatsState extends State<_CombatStats> {
               );
             }),
         if (names.length > 8)
-          TextButton(onPressed: () => setState(() => allWeapons = !allWeapons), child: Text(allWeapons ? 'SHOW FEWER' : 'SHOW ALL ${names.length} WEAPONS')),
-        if (names.isEmpty) const Muted('No weapon data in these matches.'),
+          TextButton(onPressed: () => setState(() => allWeapons = !allWeapons), child: Text(allWeapons ? 'Show fewer' : 'Show all ${names.length} weapons')),
+        if (names.isEmpty) const EmptyPlate('No weapon data in these matches.'),
         ]);
       });
     }
@@ -769,7 +769,7 @@ class _CombatStatsState extends State<_CombatStats> {
                 }),
             ]),
           ),
-        if (agents.isEmpty) const Muted('No ability data in these matches.'),
+        if (agents.isEmpty) const EmptyPlate('No ability data in these matches.'),
       ]);
     }
 
@@ -844,7 +844,7 @@ class _EngagementMap extends StatelessWidget {
     final fk = eng.where((e) => e.kill).length, fd = eng.where((e) => !e.kill).length;
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('FIRST ENGAGEMENT MAP', style: VText.d(16, weight: FontWeight.w900)),
+        Text('First engagement map', style: VText.d(16, weight: FontWeight.w900)),
         const Muted('Where you got the first kill (green) or died first (red) in a round.', size: 10),
         const SizedBox(height: 8),
         SizedBox(
@@ -878,7 +878,7 @@ class _EngagementMap extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         PremiumSwitch<String>(
-          segments: const [ButtonSegment(value: 'all', label: Text('ALL')), ButtonSegment(value: 'attack', label: Text('ATTACK')), ButtonSegment(value: 'defense', label: Text('DEFENSE'))],
+          segments: const [ButtonSegment(value: 'all', label: Text('All')), ButtonSegment(value: 'attack', label: Text('Attack')), ButtonSegment(value: 'defense', label: Text('Defense'))],
           selected: {side},
           onSelectionChanged: (v) => onSide(v.first),
         ),
@@ -1060,7 +1060,7 @@ class _DetailsState extends State<_Details> {
         SizedBox(
           height: 34,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            Padding(padding: const EdgeInsets.only(right: 4), child: PremiumChip(label: const Text('ALL'), selected: round == null, onSelected: (_) => setState(() => round = null))),
+            Padding(padding: const EdgeInsets.only(right: 4), child: PremiumChip(label: const Text('All'), selected: round == null, onSelected: (_) => setState(() => round = null))),
             for (final r in rounds)
               Padding(
                 padding: const EdgeInsets.only(right: 3),
@@ -1083,7 +1083,7 @@ class _DetailsState extends State<_Details> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'ROUND ${sel.n + 1} · ${sel.won ? 'WON' : 'LOST'}${sel.attack == null ? '' : sel.attack! ? ' · ATTACK' : ' · DEFENSE'} · ${sel.kills} KILL${sel.kills == 1 ? '' : 'S'} · '
+              'Round ${sel.n + 1} · ${sel.won ? 'won' : 'lost'}${sel.attack == null ? '' : sel.attack! ? ' · attack' : ' · defense'} · ${sel.kills} kill${sel.kills == 1 ? '' : 's'} · '
               'YOUR LOADOUT ${sel.loadout} vs ENEMY AVG ${sel.enemyLoadout.round()} · SPENT ${sel.spent} · KEPT ${sel.remaining}${sel.result.isEmpty ? '' : ' · ${sel.result.toUpperCase()}'}',
               style: VText.b(12.5, color: VColors.text),
             ),
@@ -1244,7 +1244,7 @@ class _Team extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Text(mine ? 'YOUR TEAM' : 'OPPONENTS', style: VText.d(16, weight: FontWeight.w900, color: mine ? VColors.green : VColors.red)),
+            Text(mine ? 'Your team' : 'Opponents', style: VText.d(16, weight: FontWeight.w900, color: mine ? VColors.green : VColors.red)),
             const Spacer(),
             Text('${x.match.teamRounds[team] ?? 0} rounds', style: VText.b(12.5, color: VColors.muted)),
           ]),
@@ -1280,10 +1280,10 @@ class _Team extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Wrap(spacing: 4, runSpacing: 2, children: [
-                            if (p.puuid == x.me && AppScope.of(context).data.riotProfiles.containsKey(x.me)) const Badge2('YOU', VColors.red, small: true),
+                            if (p.puuid == x.me && AppScope.of(context).data.riotProfiles.containsKey(x.me)) const Badge2('You', VColors.red, small: true),
                             if (partyColor[p.party] != null) Badge2(stackName(x.match.parties[p.party]!.length), partyColor[p.party]!, small: true),
-                            if (p.puuid == x.matchMvp) const Badge2('MATCH MVP', VColors.gold, small: true)
-                            else if (p.puuid == x.teamMvp && mine) const Badge2('TEAM MVP', VColors.gold, small: true),
+                            if (p.puuid == x.matchMvp) const Badge2('Match MVP', VColors.gold, small: true)
+                            else if (p.puuid == x.teamMvp && mine) const Badge2('Team MVP', VColors.gold, small: true),
                           ]),
                         ),
                     ]),

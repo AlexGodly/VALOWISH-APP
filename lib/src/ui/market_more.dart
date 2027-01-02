@@ -211,9 +211,9 @@ class _MarketDiscoverState extends State<MarketDiscover> {
             _row([
               for (final d in deals!) listingCard(context, s, d, _changed),
             ], h: 176 / 0.72 + kListingExtra),
-          _header('JUST LISTED', 'The newest cards on the market', Icons.fiber_new, _blue, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'new'), child: const Text('SEE ALL'))),
+          _header('JUST LISTED', 'The newest cards on the market', Icons.fiber_new, _blue, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'new'), child: const Text('See all'))),
           if (fresh == null) loading() else if (fresh!.isEmpty) empty('Nobody else is selling right now.') else _row([for (final l in fresh!) listingCard(context, s, l, _changed)], h: 176 / 0.72 + kListingExtra),
-          _header('TOP OF THE MARKET', 'The priciest cards for sale', Icons.diamond_outlined, VColors.gold, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'expensive'), child: const Text('SEE ALL'))),
+          _header('TOP OF THE MARKET', 'The priciest cards for sale', Icons.diamond_outlined, VColors.gold, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'expensive'), child: const Text('See all'))),
           if (top == null) loading() else if (top!.isEmpty) empty('Nothing for sale yet.') else _row([for (final l in top!) listingCard(context, s, l, _changed)], h: 176 / 0.72 + kListingExtra),
           const SizedBox(height: 10),
         ]);
@@ -255,7 +255,7 @@ class _MarketTopState extends State<MarketTop> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         PremiumSwitch<String>(
-          segments: const [ButtonSegment(value: 'sold', icon: Icon(Icons.sell_outlined), label: Text('TOP SELLERS')), ButtonSegment(value: 'earned', icon: Icon(Icons.savings_outlined), label: Text('TOP EARNERS'))],
+          segments: const [ButtonSegment(value: 'sold', icon: Icon(Icons.sell_outlined), label: Text('Top sellers')), ButtonSegment(value: 'earned', icon: Icon(Icons.savings_outlined), label: Text('Top earners'))],
           selected: {by},
           onSelectionChanged: (v) {
             by = v.first;
@@ -263,7 +263,7 @@ class _MarketTopState extends State<MarketTop> {
           },
         ),
         PremiumSwitch<String>(
-          segments: const [ButtonSegment(value: 'week', label: Text('THIS WEEK')), ButtonSegment(value: 'all', label: Text('ALL TIME'))],
+          segments: const [ButtonSegment(value: 'week', label: Text('This week')), ButtonSegment(value: 'all', label: Text('All time'))],
           selected: {period},
           onSelectionChanged: (v) {
             period = v.first;

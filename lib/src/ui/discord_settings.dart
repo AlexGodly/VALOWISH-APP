@@ -78,13 +78,13 @@ class _DiscordSettingsState extends State<DiscordSettings> {
                           BackgroundService.discordChanged(unlinked: true);
                         },
                         icon: const Icon(Icons.link_off, size: 18),
-                        label: const Text('UNLINK DISCORD'),
+                        label: const Text('Unlink Discord'),
                       )
                     else ...[
                       FilledButton.icon(
                         onPressed: () => m.link(context),
                         icon: const Icon(Icons.link, size: 18),
-                        label: Text(m.expired || m.user.isNotEmpty ? 'LINK DISCORD AGAIN' : 'LINK DISCORD'),
+                        label: Text(m.expired || m.user.isNotEmpty ? 'Link Discord again' : 'Link Discord'),
                       ),
                       if (m.user.isNotEmpty)
                         TextButton(
@@ -92,7 +92,7 @@ class _DiscordSettingsState extends State<DiscordSettings> {
                             await m.unlink();
                             BackgroundService.discordChanged(unlinked: true);
                           },
-                          child: const Text('UNLINK'),
+                          child: const Text('Unlink'),
                         ),
                     ],
                   ]),
