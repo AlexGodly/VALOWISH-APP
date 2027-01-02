@@ -1150,7 +1150,7 @@ class Brawlbots extends TogetherGameBase {
       // Lead the target a little sometimes.
       final ax = at[f].$1 + (r.nextInt(3) == 0 ? r.nextInt(3) - 1 : 0) - p.$1, ay = at[f].$2 + (r.nextInt(3) == 0 ? r.nextInt(3) - 1 : 0) - p.$2;
       if (ax == 0 && ay == 0) continue;
-      var v = ray(p, ax, ay, at, seat).$2 >= 0 ? 30.0 : 0;
+      var v = ray(p, ax, ay, at, seat).$2 >= 0 ? 30.0 : 0.0;
       for (final o in foes) {
         if (ray(at[o], p.$1 - at[o].$1, p.$2 - at[o].$2, [...at]..[seat] = p, o).$2 == seat) v -= level == 2 ? 9.0 : 4.0;
       }
