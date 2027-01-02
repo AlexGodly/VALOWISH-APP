@@ -145,7 +145,7 @@ extension WheelBook on CardBook {
   /// 45.0: several spins at once: pays for all of them, then every prize is
   /// yours. Null when you can't afford them.
   List<int>? spinMany(String kind, int n, math.Random r) {
-    if (n < 1 || coins < spinsCost(kind, n)) return null;
+    if (n < 1 || stats.coins < spinsCost(kind, n)) return null;
     for (var k = 0; k < n; k++) {
       if (paySpin(kind) == null) return null;
     }

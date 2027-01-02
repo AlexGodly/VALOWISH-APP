@@ -1175,7 +1175,7 @@ class _PartyPillState extends State<PartyPill> {
   /// 42.1: open from the start where there is room (not on a phone), until you
   /// choose yourself.
   bool? _wide;
-  bool get wide => _wide ?? (MediaQuery.sizeOf(context).width >= 900 && MediaQuery.sizeOf(context).height >= 560);
+  bool get wide => _wide ?? (!Mp.instance.sharing && MediaQuery.sizeOf(context).width >= 900 && MediaQuery.sizeOf(context).height >= 560);
   Timer? t;
 
   @override

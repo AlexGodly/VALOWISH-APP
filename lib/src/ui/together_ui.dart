@@ -96,7 +96,7 @@ class _Seats extends StatelessWidget {
   Widget build(BuildContext context) {
     // Everyone keeps their seat.
     final mp = Mp.instance, l = mp.starters;
-    return SizedBox(
+    return Material(type: MaterialType.transparency, child: SizedBox(
       height: 92,
       child: Center(
         child: ListView.separated(
@@ -134,7 +134,7 @@ class _Seats extends StatelessWidget {
           },
         ),
       ),
-    );
+    ));
   }
 }
 
