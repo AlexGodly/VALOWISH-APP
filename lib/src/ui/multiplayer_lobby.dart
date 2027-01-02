@@ -183,6 +183,27 @@ class _LobbyStage extends StatelessWidget {
             ? () => pick('How you win', [for (final (i, f) in kMpFormats.indexed) if (f.$1 != 'coop' || bots) PlayChoice(i, f.$2, sub: f.$3, on: mp.format == f.$1)], (i) => mp.setFormat(kMpFormats[i].$1))
             : null,
       ),
+      // 45.0: the same round for everyone, where the game allows it.
+      LobbyRow(
+        label: 'How you play',
+        value: !canTogether(mp.game) && !(mp.mode == 'players' && mp.anyGame) ? 'Each your own round' : !mp.together ? 'Each your own round' : mp.game.startsWith('gamble:') ? 'Together, ${mp.bank == 'pot' ? 'for the pot' : 'against the house'}' : 'Together, same round',
+        icon: Icons.table_restaurant_outlined,
+        onTap: edit
+            ? () async {
+                final can = canTogether(mp.game) || (mp.mode == 'players' && mp.anyGame), gamble = mp.game.startsWith('gamble:') || (mp.mode == 'players' && mp.anyGame);
+                final v = await showPlayMenu<String>(context, [
+                  ('How you play', [
+                    PlayChoice('', 'Each your own round', sub: 'Everyone plays alone, and the scores are compared', on: !mp.together || !can, icon: Icons.person_outline),
+                    if (gamble)
+                      for (final b in kTgBanks) PlayChoice(b.$1, 'Together, ${b.$2.toLowerCase()}', sub: can ? b.$3 : 'Not for this game', on: can && mp.together && mp.bank == b.$1, locked: !can, icon: b.$1 == 'pot' ? Icons.savings_outlined : Icons.account_balance_outlined)
+                    else
+                      PlayChoice('house', 'Together, same round', sub: !can ? 'Not for this game' : mp.game == 'mini:range' ? 'The same targets: the first shot takes it' : 'The same question: the fastest gets the most', on: can && mp.together, locked: !can, icon: Icons.table_restaurant_outlined),
+                  ]),
+                ], width: 420);
+                if (v != null) mp.setTogether(v);
+              }
+            : null,
+      ),
       if (mp.mode == 'bots') ...[
         LobbyRow(
           label: 'Bots',

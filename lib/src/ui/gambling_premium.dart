@@ -132,42 +132,7 @@ class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderSt
           child: AnimatedBuilder(
             animation: spin,
             builder: (context, _) {
-              final v = spin.value;
-              final t = Curves.easeOutCubic.transform(v);
-              // An even number of half turns lands on the chosen side.
-              final turns = 7 + (landedHeads ? 0 : 0.5);
-              final a = t * turns * 2 * math.pi;
-              final lift = math.sin(v * math.pi) * 150;
-              final bounce = v > 0.92 ? math.sin((v - 0.92) / 0.08 * math.pi) * 10 : 0.0;
-              final showHeads = math.cos(a) >= 0;
-              final squash = math.cos(a).abs().clamp(0.06, 1.0);
-              return Stack(alignment: Alignment.bottomCenter, children: [
-                // Shadow on the table.
-                Positioned(
-                  bottom: 18,
-                  child: Container(
-                    width: size * (0.9 - lift / 400),
-                    height: 18 * (0.9 - lift / 400),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(100), color: VColors.black.withValues(alpha: 0.45 - lift / 600)),
-                  ),
-                ),
-                Positioned(
-                  bottom: 26 + lift + bounce,
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: Stack(alignment: Alignment.center, children: [
-                      // The edge (thickness) shows while the coin is side-on.
-                      for (var k = 5; k >= 1; k--)
-                        Transform.translate(
-                          offset: Offset(0, k * 1.6 * (1 - squash)),
-                          child: Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(1, squash, 1), child: _CoinEdge(size: size)),
-                        ),
-                      Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(1, squash, 1), child: _CoinFace(heads: showHeads, size: size)),
-                    ]),
-                  ),
-                ),
-              ]);
+              return CoinToss(v: spin.value, heads: landedHeads, size: size);
             },
           ),
         ),
@@ -176,6 +141,60 @@ class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderSt
       ]),
     );
   }
+}
+
+/// The coin in the air at [v] (0 to 1), landing on [heads].
+class CoinToss extends StatelessWidget {
+  const CoinToss({super.key, required this.v, required this.heads, required this.size});
+  final double v, size;
+  final bool heads;
+  @override
+  Widget build(BuildContext context) {
+    final t = Curves.easeOutCubic.transform(v);
+    // An even number of half turns lands on the chosen side.
+    final turns = 7 + (heads ? 0 : 0.5);
+    final a = t * turns * 2 * math.pi;
+    final lift = math.sin(v * math.pi) * 150;
+    final bounce = v > 0.92 ? math.sin((v - 0.92) / 0.08 * math.pi) * 10 : 0.0;
+    final showHeads = math.cos(a) >= 0;
+    final squash = math.cos(a).abs().clamp(0.06, 1.0);
+    return Stack(alignment: Alignment.bottomCenter, children: [
+      // Shadow on the table.
+      Positioned(
+        bottom: 18,
+        child: Container(
+          width: size * (0.9 - lift / 400),
+          height: 18 * (0.9 - lift / 400),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(100), color: VColors.black.withValues(alpha: 0.45 - lift / 600)),
+        ),
+      ),
+      Positioned(
+        bottom: 26 + lift + bounce,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(alignment: Alignment.center, children: [
+            // The edge (thickness) shows while the coin is side-on.
+            for (var k = 5; k >= 1; k--)
+              Transform.translate(
+                offset: Offset(0, k * 1.6 * (1 - squash)),
+                child: Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(1, squash, 1), child: _CoinEdge(size: size)),
+              ),
+            Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(1, squash, 1), child: _CoinFace(heads: showHeads, size: size)),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// A side of the coin, still.
+class CoinSide extends StatelessWidget {
+  const CoinSide({super.key, required this.heads, required this.size});
+  final bool heads;
+  final double size;
+  @override
+  Widget build(BuildContext context) => _CoinFace(heads: heads, size: size);
 }
 
 class _CoinEdge extends StatelessWidget {
@@ -750,7 +769,7 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
       title: 'Roulette',
       color: VColors.green,
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-        _Board(kind: kind, number: number, result: result, onPick: _pick),
+        RouletteBoard(kind: kind, number: number, result: result, onPick: _pick),
         const SizedBox(height: 8),
         BetPicker(bet: bet, enabled: !busy, color: VColors.green, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
@@ -806,6 +825,45 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
   }
 }
 
+/// 45.0: the wheel and its ball at [v] (0 to 1), landing on [number]. The same
+/// turn on every device. [turn]: where the wheel starts.
+class RouletteWheel extends StatelessWidget {
+  const RouletteWheel({super.key, required this.v, required this.number, required this.size, this.turn = 0});
+  final double v, size, turn;
+  final int number;
+  @override
+  Widget build(BuildContext context) {
+    final slot = kWheelOrder.indexOf(number);
+    double wheel(double v) => turn + 2.4 * Curves.easeOutCubic.transform(v);
+    const drop = 0.78;
+    final end = wheel(drop) + slot / 37, from = end + 6.75;
+    final ball = v >= drop ? wheel(v) + slot / 37 : from + (end - from) * Curves.easeOutCubic.transform(v / drop);
+    final k = ((v - drop) / 0.12).clamp(0.0, 1.0);
+    final far = v < 0.62 ? 0.9 : v < drop ? 0.9 - (v - 0.62) / 0.16 * 0.2 + math.sin((v - 0.62) / 0.16 * math.pi * 3).abs() * 0.04 : 0.7 - 0.06 * k + math.sin(k * math.pi * 2).abs() * 0.03 * (1 - k);
+    final a = ball * 2 * math.pi;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(children: [
+        Transform.rotate(angle: wheel(v) * 2 * math.pi, child: CustomPaint(size: Size.square(size), painter: _WheelPainter(highlight: v >= 1 ? slot : -1))),
+        Positioned(
+          left: size / 2 + math.sin(a) * size / 2 * far - 7,
+          top: size / 2 - math.cos(a) * size / 2 * far - 7,
+          child: Container(
+            width: 14,
+            height: 14,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(center: Alignment(-0.4, -0.4), colors: [VColors.white, VColor(0xFFCFD5DC), VColor(0xFF7A828C)]),
+              boxShadow: [BoxShadow(color: VShadow(0x8A000000), blurRadius: 4, offset: Offset(1, 2))],
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// The wheel: a wooden rim, the ball track, numbered pockets with metal
 /// frets, and a turned brass turret in the middle. Pocket 0 is at the top.
 class _WheelPainter extends CustomPainter {
@@ -856,8 +914,8 @@ class _WheelPainter extends CustomPainter {
 
 /// The betting board: 0, the numbers in 3 rows of 12, columns, dozens and
 /// the even-money bets. Tap where you bet.
-class _Board extends StatelessWidget {
-  const _Board({required this.kind, required this.number, required this.result, required this.onPick});
+class RouletteBoard extends StatelessWidget {
+  const RouletteBoard({super.key, required this.kind, required this.number, required this.result, required this.onPick});
   final String kind;
   final int number, result;
   final void Function(String kind, [int? n]) onPick;

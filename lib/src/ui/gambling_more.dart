@@ -848,6 +848,15 @@ class _CrashGameState extends State<CrashGame> {
       );
 }
 
+/// 45.0: the curve on its own.
+class CrashCurve extends StatelessWidget {
+  const CrashCurve({super.key, required this.points, required this.crashed});
+  final List<double> points;
+  final bool crashed;
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _CrashPainter(points, crashed, !crashed), size: Size.infinite);
+}
+
 class _CrashPainter extends CustomPainter {
   _CrashPainter(this.points, this.crashed, this.live);
   final List<double> points;
