@@ -289,9 +289,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
         else if (items.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Muted(
+            child: Center(child: Padding(padding: const EdgeInsets.all(24), child: !s.catalog.has('skins') && tab == 'browse' && s.catalog.error == null ? const WaitPlate('Loading skins') : EmptyPlate(
               !s.catalog.has('skins') && tab == 'browse'
-                  ? (s.catalog.error ?? 'Loading skins…')
+                  ? s.catalog.error!
                   : base.isEmpty
                       ? (tab == 'extras' ? 'No ${_noun.$2} yet.' : 'Nothing here yet. Use All skins to find skins.')
                       : 'No ${_noun.$1} matches these filters.',

@@ -491,7 +491,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Muted(simVp == null ? 'YOUR VP' : 'SIMULATED VP (NOT SAVED)', size: 10),
+                Muted(simVp == null ? 'Your VP' : 'Simulated VP, not saved', size: 13),
                 VpText(vpText(vp), size: 34, color: simVp == null ? VColors.gold : VColors.violet),
                 Muted(vp <= 0 ? 'Enter your VP to see what you can afford.' : covered == 0 ? 'Not enough for your #1 yet.' : 'Covers your top $covered of ${targets.length}.'),
               ])),
@@ -647,7 +647,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
           onChanged: (v) => setState(() => withWishlist = v),
         ),
         const SizedBox(height: 6),
-        if (rows.isEmpty) Muted(withWishlist ? 'Add skins to your Wishlist or Priority in Collection.' : 'Your Priority list is empty. Add skins to it in Collection.') else ...rows,
+        if (rows.isEmpty) EmptyPlate(withWishlist ? 'Add skins to your Wishlist or Priority in Collection.' : 'Your Priority list is empty. Add skins to it in Collection.') else ...rows,
         if (targets.length > 30)
           Center(child: TextButton(onPressed: () => setState(() => all = !all), child: Text(all ? 'Show the top 30' : 'Show all ${targets.length}'))),
       ]);
@@ -1101,13 +1101,22 @@ class _VpCalculatorState extends State<VpCalculator> {
           Builder(builder: (context) {
             final base = cfg.packs.first.price / cfg.packs.first.vp;
             final save = (1 - (p.price / p.vp) / base) * 100;
-            return ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: CurrencyAmount(Currency.vp, p.vp, size: 15),
-              title: Text(_money(packs[i].price, cur)),
-              subtitle: Text('${(p.price / p.vp * 1000).toStringAsFixed(2)} $cur per 1,000 VP', style: VText.m(10)),
-              trailing: save >= 0.5 ? TagChip('Save ${save.round()}%', color: VColors.green) : null,
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                cut: 10,
+                child: Row(children: [
+                  SizedBox(width: 104, child: CurrencyAmount(Currency.vp, p.vp, size: 21)),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_money(packs[i].price, cur), style: VText.d(20, weight: FontWeight.w900, color: VColors.gold)),
+                      Text('${(p.price / p.vp * 1000).toStringAsFixed(2)} $cur per 1,000 VP', style: VText.b(12.5, color: VColors.muted)),
+                    ]),
+                  ),
+                  if (save >= 0.5) TagChip('Save ${save.round()}%', color: VColors.green),
+                ]),
+              ),
             );
           }),
         const Muted('Pack prices change by region and over time. Tap the settings button to match your store.', size: 11),
@@ -1732,7 +1741,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         ],
         TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your wishlist'), onChanged: (v) => setState(() => query = v)),
         const SizedBox(height: 6),
-        if (candidates.isEmpty) Muted(withWish ? 'Your Priority and Wishlist skins show up here.' : 'Your Priority skins show up here. Tap + Wishlist to add wished skins.'),
+        if (candidates.isEmpty) EmptyPlate(withWish ? 'Your Priority and Wishlist skins show up here.' : 'Your Priority skins show up here. Tap + Wishlist to add wished skins.'),
         for (final id in candidates)
           CheckboxListTile(
             dense: true,
@@ -2071,8 +2080,9 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
       }
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
         Panel(
+          accent: VColors.gold,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Muted('REAL MONEY SPENT ON VP', size: 10),
+            const Muted('Real money spent on VP', size: 13),
             Text(rates == null ? '…' : _money(converted, target), style: VText.d(34, color: VColors.gold, weight: FontWeight.w900)),
             Muted('${period == 'all' ? '' : 'In this period · '}${fmt(vp)} VP from ${list.length} top-up${list.length == 1 ? '' : 's'}'
                 '${vp > 0 && rates != null ? ' · ${(converted / vp * 1000).toStringAsFixed(2)} $target per 1,000 VP' : ''}'

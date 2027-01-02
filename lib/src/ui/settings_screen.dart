@@ -203,7 +203,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           var n = 0;
           // Not lazy, and the scroll offset is kept per tab: sections no longer
           // rebuild while you scroll, so the page stops jumping back up.
-          Widget page(List<Widget> children) => Center(
+          Widget page(List<Widget> children) => Align(
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: SingleChildScrollView(

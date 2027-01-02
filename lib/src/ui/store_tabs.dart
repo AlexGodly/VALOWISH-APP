@@ -144,9 +144,13 @@ class _StoreTabsState extends State<StoreTabs> {
         body = ListView(padding: const EdgeInsets.all(16), children: [
           const RiotStorePanel(),
           const SizedBox(height: 16),
-          Muted(tab == 'bundles'
-              ? 'Featured bundles, their exact contents and prices come from your Riot store.'
-              : 'Accessories and the Night Market come from your Riot store.'),
+          if (r.busy)
+            const WaitPlate('Reading your store from Riot')
+          else
+            EmptyPlate(
+              tab == 'bundles' ? 'Your bundles go here. What is featured, what is inside and what it costs come from your Riot store.' : 'Your accessories go here. They come from your Riot store, for Kingdom Credits.',
+              icon: tab == 'bundles' ? Icons.inventory_2_outlined : Icons.style_outlined,
+            ),
         ]);
       } else if (tab == 'bundles') {
         body = _BundlesTab(store: store);

@@ -141,7 +141,7 @@ class _StatsScreenState extends State<StatsScreen> {
         final pad = EdgeInsets.fromLTRB(16, 8, 16, phone ? 140 : 40);
         if (a == null || !s.data.isRiotProfile) {
           return ListView(padding: pad, children: [
-            const ScreenTitle('Advanced stats', eyebrow: 'LIKE TRACKER.GG'),
+            const ScreenTitle('Advanced stats', eyebrow: 'Like tracker.gg'),
             Panel(
               accent: VColors.red,
               child: Text(a == null ? 'Add a Riot account (Riot → Accounts) to see your stats.' : 'Switch to a Riot account to see its stats.', style: VText.b(13)),
@@ -151,7 +151,7 @@ class _StatsScreenState extends State<StatsScreen> {
         _ensureLoaded(s);
         final actId = _actId(a);
         return ListView(padding: pad, children: [
-          ScreenTitle('Advanced stats', eyebrow: a.riotId.toUpperCase()),
+          ScreenTitle('Advanced stats', eyebrow: a.riotId),
           CutTabs(
             tabs: const [('riot', 'VALOWISH (from Riot)'), ('tracker', 'tracker.gg')],
             value: source,

@@ -368,7 +368,7 @@ class _PictureTile extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Row(children: [
-            Flexible(child: Text(title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900))),
+            Flexible(child: Text(softCase(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(24, weight: FontWeight.w900))),
             const Icon(Icons.chevron_right, color: VColors.muted),
           ]),
         ]),
@@ -729,7 +729,7 @@ class SpotlightCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     if (a.roleIcon.isNotEmpty) webImage(a.roleIcon, width: 14, height: 14, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                    Text(a.role.toUpperCase(), style: VText.m(11, color: VColors.text)),
+                    Text(a.role, style: VText.m(11, color: VColors.text)),
                     if (owned) const TagChip('Owned', color: VColors.green),
                   ]),
                   const SizedBox(height: 8),
@@ -1056,7 +1056,7 @@ class _WeaponPageState extends State<WeaponPage> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${stk(d * (w.pellets > 1 ? w.pellets : 1), 150)} / ${stk(d * (w.pellets > 1 ? w.pellets : 1), 125)}', style: VText.d(20, weight: FontWeight.w900)),
-                      Text(label.toUpperCase(), style: VText.m(9)),
+                      Text(softCase(label), style: VText.m(9)),
                     ]),
                   ),
               ]),
@@ -1194,7 +1194,7 @@ class AgentCard extends StatelessWidget {
               left: 8, right: 8, bottom: 6,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(agent.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900)),
-                Text(agent.role.toUpperCase(), style: VText.m(8, color: VColors.text)),
+                Text(agent.role, style: VText.m(8, color: VColors.text)),
               ]),
             ),
             if (owned) const Positioned(right: 6, top: 6, child: Icon(Icons.check_circle, size: 16, color: VColors.green)),
@@ -1265,7 +1265,7 @@ class _AgentsPageState extends State<AgentsPage> {
                             const SizedBox(width: 12),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(a.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-                              Text(a.role.toUpperCase(), style: VText.m(10)),
+                              Text(a.role, style: VText.m(10)),
                               const SizedBox(height: 4),
                               Row(children: [
                                 for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
@@ -1311,7 +1311,7 @@ class AgentPage extends StatelessWidget {
         Row(children: [
           if (a.roleIcon.isNotEmpty) webImage(a.roleIcon, width: 18, height: 18, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           const SizedBox(width: 6),
-          Text(a.role.toUpperCase(), style: VText.m(12, color: VColors.text)),
+          Text(a.role, style: VText.m(12, color: VColors.text)),
           const Spacer(),
           if (riot) TagChip(owned ? 'Owned' : 'Not unlocked', color: owned ? VColors.green : VColors.muted),
         ]),
@@ -1479,7 +1479,7 @@ class _MapPageState extends State<MapPage> {
         ),
         const SizedBox(height: 12),
         for (final k in keys) ...[
-          Padding(padding: const EdgeInsets.only(top: 8, bottom: 6), child: Text(k.toUpperCase(), style: VText.m(10, color: VColors.red))),
+          Padding(padding: const EdgeInsets.only(top: 8, bottom: 6), child: Text(firstUp(k), style: VText.m(10, color: VColors.red))),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final c in areas[k]!)
               PremiumChip(

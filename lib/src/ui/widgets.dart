@@ -566,8 +566,8 @@ class VpText extends StatelessWidget {
 /// "WIN RATE THIS ACT" as it reads in a sentence; VP, RR and the like stay.
 String softCase(String t) {
   if (t != t.toUpperCase()) return t;
-  const keep = {'VP', 'RP', 'RR', 'KC', 'XP', 'ACS', 'ADR', 'KDA', 'K/D', 'K/D/A', 'KD', 'HS', 'VALORANT', 'VALOWISH', 'KAST', 'MVP', 'MMR', 'FPS', 'TCG', 'EU', 'NA', 'AP', 'KR', 'BR', 'V25', 'V26', 'V27', 'I', 'II', 'III', 'IV', 'V', 'VI', 'UTC', 'CS2', '3D'};
-  final out = [for (final w in t.split(' ')) keep.contains(w.replaceAll(RegExp('[(),:]'), '')) ? w : w == 'WISHCOINS' ? 'WishCoins' : w == 'WISHCOIN' ? 'WishCoin' : w.toLowerCase()].join(' ');
+  const keep = {'VP', 'RP', 'RR', 'KC', 'XP', 'ACS', 'ADR', 'KDA', 'K/D', 'K/D/A', 'KD', 'HS', 'VALORANT', 'VALOWISH', 'KAST', 'MVP', 'MMR', 'FPS', 'TCG', 'EU', 'NA', 'AP', 'KR', 'BR', 'V25', 'V26', 'V27', 'PC', 'USD', 'EUR', 'VCT', 'RAM', 'I', 'II', 'III', 'IV', 'V', 'VI', 'UTC', 'CS2', '3D'};
+  final out = [for (final w in t.split(' ')) keep.contains(w.replaceAll(RegExp('[(),:]'), '')) ? w : w == 'WISHCOINS' ? 'WishCoins' : w == 'WISHCOIN' ? 'WishCoin' : w == 'RIOT' ? 'Riot' : w.toLowerCase()].join(' ');
   final i = out.indexOf(RegExp('[a-zA-Z]'));
   return i < 0 ? out : out.replaceRange(i, i + 1, out[i].toUpperCase());
 }
