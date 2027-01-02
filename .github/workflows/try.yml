@@ -1,0 +1,25 @@
+name: Try on Windows
+on:
+  push:
+    branches: [try-windows]
+jobs:
+  shortcuts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP\it's app"; mkdir $app, "$env:RUNNER_TEMP\pins" | Out-Null
+          Copy-Item C:\Windows\System32\notepad.exe "$app\VALOWISH.exe"
+          Copy-Item assets\branding\valowish-tray.ico "$env:RUNNER_TEMP\new.ico"
+          $sh = New-Object -ComObject WScript.Shell
+          $bar = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"; mkdir $bar -Force | Out-Null
+          $prog = [Environment]::GetFolderPath('Programs'); mkdir "$prog\VALOWISH" -Force | Out-Null
+          $all = @("$([Environment]::GetFolderPath('Desktop'))\VALOWISH.lnk", "$([Environment]::GetFolderPath('Desktop'))\My game.lnk", "$prog\VALOWISH\VALOWISH.lnk", "$bar\VALOWISH.lnk")
+          foreach ($p in $all) { $l = $sh.CreateShortcut($p); $l.TargetPath = "$app\VALOWISH.exe"; $l.Save() }
+          $old = "$env:RUNNER_TEMP\pins\VALOWISH (2).lnk"; $l = $sh.CreateShortcut($old); $l.TargetPath = "C:\gone\VALOWISH.exe"; $l.Save()
+          $other = "$env:RUNNER_TEMP\pins\Other.lnk"; $l = $sh.CreateShortcut($other); $l.TargetPath = "C:\Windows\System32\notepad.exe"; $l.Save()
+          dart run tool\try_shortcuts.dart "$app\VALOWISH.exe" "$env:RUNNER_TEMP\new.ico" "$env:RUNNER_TEMP\pins" 5
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($p in $all + $old + $other) { "$p => $($sh.CreateShortcut($p).IconLocation) | $($sh.CreateShortcut($p).TargetPath)" }
